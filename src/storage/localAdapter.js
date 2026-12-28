@@ -1,6 +1,7 @@
 import { normalizeState } from './schema.js';
 
-const KEY = 'done.v1';
+const KEY = 'done.v2';
+const LEGACY_KEY = 'done.v1';
 
 /**
  * Adaptateur localStorage.
@@ -11,8 +12,11 @@ export const localAdapter = {
 
   load() {
     try {
-      const raw = localStorage.getItem(KEY);
-      return raw ? normalizeState(JSON.parse(raw)) : null;
+      const raw = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
+      if (!raw) return null;
+      const state = normalizeState(JSON.parse(raw));
+      if (!localStorage.getItem(KEY)) this.save(state);
+      return state;
     } catch (e) {
       console.warn('[Done.] Lecture impossible, démarrage à vide.', e);
       return null;
@@ -32,6 +36,7 @@ export const localAdapter = {
   clear() {
     try {
       localStorage.removeItem(KEY);
+      localStorage.removeItem(LEGACY_KEY);
     } catch {
       /* ignore */
     }

@@ -27,6 +27,12 @@ export function frenchAuthError(error) {
   if (m.includes('valid email') || m.includes('invalid format')) return 'Adresse e-mail invalide.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Trop de tentatives, réessaie dans quelques minutes.';
   if (m.includes('fetch') || m.includes('network')) return 'Connexion impossible : vérifie ta connexion Internet.';
+  if (m.includes('permission denied') || error?.code === '42501') {
+    return 'Accès refusé à la table snapshots dans Supabase (vérifie les droits SQL).';
+  }
+  if (m.includes('could not find the table') || error?.code === 'PGRST205') {
+    return 'Table snapshots introuvable dans Supabase (exécute supabase/schema.sql).';
+  }
   return error?.message || 'Une erreur est survenue.';
 }
 

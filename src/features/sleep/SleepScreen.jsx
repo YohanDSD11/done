@@ -114,7 +114,7 @@ export default function SleepScreen() {
         ))}
       </div>
       <p className="text-xs text-mute mt-2.5 px-1">
-        Touche une carte pour en faire ton objectif : l'heure s'affiche sur « Écrans coupés / Au lit » dans Aujourd'hui.
+        Touche une carte pour en faire ton objectif : l'heure cible s'affiche dans Aujourd'hui sur l'habitude liée au coucher.
       </p>
 
       <section className="mt-8">

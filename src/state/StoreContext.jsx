@@ -13,6 +13,7 @@ export function StoreProvider({ children }) {
   });
   const latest = useRef(state);
   const dirty = useRef(false);
+  const skipSave = useRef(false);
   const timer = useRef(null);
   latest.current = state;
 
@@ -31,6 +32,10 @@ export function StoreProvider({ children }) {
       isFirst.current = false;
       return;
     }
+    if (skipSave.current) {
+      skipSave.current = false;
+      return;
+    }
     dirty.current = true;
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 200);
@@ -40,11 +45,13 @@ export function StoreProvider({ children }) {
     const onHide = () => document.visibilityState === 'hidden' && flush();
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', flush);
-    // Synchronisation entre onglets du même navigateur
+    // Synchronisation entre onglets du même navigateur (sans ré-émettre vers localStorage)
     const onStorage = (e) => {
       if (e.key === storage.storageKey && e.newValue) {
         try {
+          clearTimeout(timer.current);
           dirty.current = false;
+          skipSave.current = true;
           setState(normalizeState(JSON.parse(e.newValue)));
         } catch {
           /* ignore */

@@ -2,9 +2,10 @@
 export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS = {
-  mode: 'bts', // 'bts' | 'post'
-  showSportInBts: false,
+  trackTreatment: false, // fonctionnalité Traitement activée globalement ou non
   dosesPerDay: 2, // 1 ou 2 prises de traitement / jour
+  treatmentPeriod: { enabled: false, start: '', end: '' },
+  reducedPeriod: { enabled: false, start: '', end: '' }, // période allégée (masque les habitudes optionnelles)
   wakeTime: '06:45',
   wakePresets: ['06:45', '07:00'],
   latencyMin: 15,
@@ -16,8 +17,13 @@ export const createEmptyState = () => ({
   app: 'done',
   version: SCHEMA_VERSION,
   updatedAt: null, // horodatage de la dernière modification (sert à la synchro compte)
-  settings: { ...DEFAULT_SETTINGS },
-  habits: [], // { id, block, label, hint?, tag, sport?, secondDose?, screens? }
+  settings: {
+    ...DEFAULT_SETTINGS,
+    treatmentPeriod: { ...DEFAULT_SETTINGS.treatmentPeriod },
+    reducedPeriod: { ...DEFAULT_SETTINGS.reducedPeriod },
+    wakePresets: [...DEFAULT_SETTINGS.wakePresets],
+  },
+  habits: [], // { id, block, label, hint?, tag, pauseable?, secondDose?, screens? }
   logs: {}, // { 'YYYY-MM-DD': { done: [habitId], sleep: { minutes, label } | null } }
   killlist: [], // [{ id, name, items: [{ id, label, done, tracker }] }]
   reviews: [], // [{ id, date, title, subtitle, status, highlights, blockers, adjustment }]
@@ -33,6 +39,15 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 const HM = /^\d{1,2}:\d{2}$/;
 const KEY = /^\d{4}-\d{2}-\d{2}$/;
 
+function normPeriod(p) {
+  if (!isObj(p)) return { enabled: false, start: '', end: '' };
+  return {
+    enabled: !!p.enabled,
+    start: KEY.test(p.start) ? p.start : '',
+    end: KEY.test(p.end) ? p.end : '',
+  };
+}
+
 function normHabit(h) {
   if (!isObj(h) || !h.id || typeof h.label !== 'string') return null;
   return {
@@ -41,7 +56,7 @@ function normHabit(h) {
     label: h.label,
     hint: str(h.hint),
     tag: h.tag === 'treatment' || h.tag === 'hygiene' ? h.tag : null,
-    sport: !!h.sport,
+    pauseable: Boolean(h.pauseable ?? h.sport),
     secondDose: !!h.secondDose,
     screens: !!h.screens,
   };
@@ -99,10 +114,16 @@ export function normalizeState(raw) {
   if (raw.app !== 'done' && !('habits' in raw || 'killlist' in raw || 'logs' in raw)) {
     throw new Error('Ce fichier ne ressemble pas à une sauvegarde Done.');
   }
+  const habits = arr(raw.habits).map(normHabit).filter(Boolean);
   const s = isObj(raw.settings) ? raw.settings : {};
-  const settings = { ...DEFAULT_SETTINGS };
-  if (s.mode === 'bts' || s.mode === 'post') settings.mode = s.mode;
-  if (typeof s.showSportInBts === 'boolean') settings.showSportInBts = s.showSportInBts;
+  const settings = {
+    ...DEFAULT_SETTINGS,
+    treatmentPeriod: normPeriod(s.treatmentPeriod),
+    reducedPeriod: normPeriod(s.reducedPeriod),
+    wakePresets: [...DEFAULT_SETTINGS.wakePresets],
+  };
+  if (typeof s.trackTreatment === 'boolean') settings.trackTreatment = s.trackTreatment;
+  else settings.trackTreatment = habits.some((h) => h.tag === 'treatment');
   if (s.dosesPerDay === 1 || s.dosesPerDay === 2) settings.dosesPerDay = s.dosesPerDay;
   if (HM.test(s.wakeTime)) settings.wakeTime = s.wakeTime.padStart(5, '0');
   const presets = arr(s.wakePresets).filter((p) => HM.test(p)).slice(0, 4);
@@ -116,7 +137,7 @@ export function normalizeState(raw) {
     version: SCHEMA_VERSION,
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
     settings,
-    habits: arr(raw.habits).map(normHabit).filter(Boolean),
+    habits,
     logs: normLogs(raw.logs),
     killlist: arr(raw.killlist).map(normCategory).filter(Boolean),
     reviews: arr(raw.reviews).map(normReview).filter(Boolean),

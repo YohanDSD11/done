@@ -21,7 +21,7 @@ export default function ReviewsScreen() {
   return (
     <>
       <ScreenHeader
-        title="Bilans 2027"
+        title="Bilans"
         subtitle="Points de contrôle"
         actions={
           <button className="icon-btn text-amber" onClick={() => setTarget({})} aria-label="Ajouter un bilan">
@@ -33,13 +33,13 @@ export default function ReviewsScreen() {
       {reviews.length === 0 ? (
         <EmptyState
           title="Aucun bilan prévu"
-          text="Ajoute tes points de contrôle (date, titre) ou importe un modèle depuis les Réglages."
+          text="Ajoute tes points de contrôle (date, titre) ou importe une sauvegarde depuis les Réglages."
         >
           <button className="btn btn-primary" onClick={() => setTarget({})}>
             Ajouter un bilan
           </button>
           <button className="btn" onClick={() => setTab('settings')}>
-            Importer un modèle
+            Importer une sauvegarde
           </button>
         </EmptyState>
       ) : (

@@ -23,7 +23,19 @@ export function createActions(update) {
       update((s) => {
         logOf(s, date).sleep = sleep;
       }),
-    addHabit: (habit) => update((s) => void s.habits.push({ id: uid('h'), hint: '', tag: null, ...habit })),
+    addHabit: (habit) =>
+      update(
+        (s) =>
+          void s.habits.push({
+            id: uid('h'),
+            hint: '',
+            tag: null,
+            pauseable: false,
+            secondDose: false,
+            screens: false,
+            ...habit,
+          }),
+      ),
     updateHabit: (id, patch) =>
       update((s) => {
         const h = s.habits.find((x) => x.id === id);

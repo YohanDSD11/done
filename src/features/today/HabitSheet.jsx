@@ -8,14 +8,9 @@ const BLOCKS = [
   { value: 'evening', label: 'Soir' },
   { value: 'bonus', label: 'Bonus' },
 ];
-const TAGS = [
-  { value: null, label: 'Aucune' },
-  { value: 'treatment', label: 'Traitement' },
-  { value: 'hygiene', label: 'Hygiène' },
-];
 
 /** `habit` = habitude existante, ou { block } pour une nouvelle. */
-export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
+export default function HabitSheet({ habit, trackTreatment, onClose, onSave, onDelete }) {
   const isNew = habit && !habit.id;
   const [form, setForm] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -26,7 +21,7 @@ export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
         label: '',
         hint: '',
         tag: null,
-        sport: false,
+        pauseable: false,
         secondDose: false,
         screens: false,
         ...habit,
@@ -38,9 +33,16 @@ export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const canSave = form.label.trim().length > 0;
 
+  const showTreatmentTag = trackTreatment || form.tag === 'treatment';
+  const tags = [
+    { value: null, label: 'Aucune' },
+    ...(showTreatmentTag ? [{ value: 'treatment', label: 'Traitement' }] : []),
+    { value: 'hygiene', label: 'Hygiène' },
+  ];
+
   const save = () => {
     if (!canSave) return;
-    const { id, ...rest } = form;
+    const { id, sport: _legacySport, ...rest } = form;
     onSave(id, { ...rest, label: form.label.trim(), hint: form.hint.trim() });
     onClose();
   };
@@ -63,7 +65,7 @@ export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
             className="input"
             value={form.hint}
             onChange={(e) => set({ hint: e.target.value })}
-            placeholder="Ex. si pas prise ce matin"
+            placeholder="Ex. facultatif le week-end"
           />
         </Field>
         <div>
@@ -72,7 +74,7 @@ export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
         </div>
         <div>
           <span className="label">Catégorie pour l'historique</span>
-          <Segmented value={form.tag} onChange={(tag) => set({ tag })} options={TAGS} />
+          <Segmented value={form.tag} onChange={(tag) => set({ tag })} options={tags} />
         </div>
         <div className="space-y-2 pt-1">
           {form.tag === 'treatment' && (
@@ -84,10 +86,10 @@ export default function HabitSheet({ habit, onClose, onSave, onDelete }) {
             />
           )}
           <Switch
-            checked={form.sport}
-            onChange={(sport) => set({ sport })}
-            label="Lié au sport"
-            description="Masqué en Mode BTS (sauf option dans les réglages)"
+            checked={form.pauseable}
+            onChange={(pauseable) => set({ pauseable })}
+            label="Masquer en période allégée"
+            description="Mise en pause automatiquement sur la période choisie dans Réglages"
           />
           {form.block === 'evening' && (
             <Switch

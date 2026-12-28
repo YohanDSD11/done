@@ -1,17 +1,15 @@
 # Done.
 
-Suivi quotidien personnel : plancher matin/soir, Kill-List 2027, sommeil par cycles, historique et bilans.
-PWA mobile-first (React + Vite + Tailwind + Lucide), 100 % locale (`localStorage`), aucun compte, aucun serveur.
+Suivi quotidien personnel : plancher matin/soir, Kill-List, sommeil par cycles, historique et bilans.
+PWA mobile-first (React + Vite + Tailwind + Lucide), 100 % locale (`localStorage`) avec compte Supabase optionnel.
 
 ## Principe « gratuit & public, données privées »
 
 Le code est publiable (GitHub Pages / Vercel) **sans aucune donnée perso** : au premier lancement, l'app est vide
-(menus et structure en place). Tes données vivent uniquement dans le navigateur de chaque appareil.
+(menus et structure en place). Tes données vivent dans le navigateur de chaque appareil (et dans ton compte privé si activé).
 
-- `private/modele-2027.json` = ton modèle de départ (habitudes, Kill-List, bilans). Le dossier `private/` est dans `.gitignore`.
-- Sur chaque appareil : **Réglages → Importer** (ou *Coller*) pour charger le modèle ou une sauvegarde.
-- Tout reste modifiable à la main : ajouter, renommer, supprimer, réordonner (icône crayon sur Aujourd'hui, Kill-List, bouton + sur Bilans).
-- **Réglages → Exporter** pour sauvegarder / transférer PC ↔ iPhone (fichier JSON, AirDrop, Fichiers…).
+- Tout se configure et se modifie dans l'app : ajouter, renommer, supprimer, réordonner (icône crayon sur Aujourd'hui et Kill-List, bouton + sur Bilans).
+- **Réglages → Exporter / Importer** pour sauvegarder ou transférer PC ↔ iPhone en JSON (AirDrop, Fichiers…).
 
 ## Lancer en local
 

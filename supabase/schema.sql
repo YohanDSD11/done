@@ -20,3 +20,6 @@ create policy "snapshots_update_own" on public.snapshots
 
 create policy "snapshots_delete_own" on public.snapshots
   for delete using (auth.uid() = user_id);
+
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.snapshots to authenticated;

@@ -1,4 +1,4 @@
-import { addDays, toKey } from './dates.js';
+import { addDays, todayKey, toKey } from './dates.js';
 import { SLEEP_GOAL_MIN } from './sleep.js';
 
 export const FILTERS = [
@@ -8,20 +8,40 @@ export const FILTERS = [
   { id: 'sleep', label: 'Sommeil 7h30+' },
 ];
 
-/** Une habitude est-elle affichée avec les réglages actuels ? */
-export function isHabitHidden(settings, h) {
-  if (h.secondDose && settings.dosesPerDay === 1) return true;
-  if (h.sport && settings.mode === 'bts' && !settings.showSportInBts) return true;
+export function isInPeriod(period, date) {
+  if (!period?.enabled) return false;
+  if (period.start && date < period.start) return false;
+  if (period.end && date > period.end) return false;
+  return true;
+}
+
+export function isTreatmentActive(settings, date = todayKey()) {
+  if (!settings.trackTreatment) return false;
+  if (settings.treatmentPeriod?.enabled) return isInPeriod(settings.treatmentPeriod, date);
+  return true;
+}
+
+export function isReducedActive(settings, date = todayKey()) {
+  return isInPeriod(settings.reducedPeriod, date);
+}
+
+/** Une habitude est-elle masquée pour la date donnée ? */
+export function isHabitHidden(settings, h, date = todayKey()) {
+  if (h.tag === 'treatment' && !isTreatmentActive(settings, date)) return true;
+  if (h.secondDose && (!isTreatmentActive(settings, date) || settings.dosesPerDay === 1)) return true;
+  if (h.pauseable && isReducedActive(settings, date)) return true;
   return false;
 }
 
-export const visibleHabits = (state) => state.habits.filter((h) => !isHabitHidden(state.settings, h));
+export const visibleHabits = (state, date = todayKey()) =>
+  state.habits.filter((h) => !isHabitHidden(state.settings, h, date));
 
 /** Habitudes "plancher" = matin + soir (le bonus ne compte pas dans le taux). */
-export const floorHabits = (state) => visibleHabits(state).filter((h) => h.block !== 'bonus');
+export const floorHabits = (state, date = todayKey()) =>
+  visibleHabits(state, date).filter((h) => h.block !== 'bonus');
 
-const floorFor = (state, filter) => {
-  const floor = floorHabits(state);
+const floorFor = (state, date, filter) => {
+  const floor = floorHabits(state, date);
   if (filter === 'treatment') return floor.filter((h) => h.tag === 'treatment');
   if (filter === 'hygiene') return floor.filter((h) => h.tag === 'hygiene');
   return floor;
@@ -29,7 +49,7 @@ const floorFor = (state, filter) => {
 
 /** { done, total } pour un jour ; total = 0 si rien à évaluer. */
 export function dayFloor(state, key, filter = 'global') {
-  const list = floorFor(state, filter);
+  const list = floorFor(state, key, filter);
   const done = new Set(state.logs[key]?.done ?? []);
   return { done: list.filter((h) => done.has(h.id)).length, total: list.length };
 }

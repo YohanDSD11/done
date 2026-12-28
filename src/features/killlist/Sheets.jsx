@@ -45,7 +45,7 @@ export function ItemSheet({ target, onClose, onSave, onDelete }) {
             className="input"
             value={form.label}
             onChange={(e) => set({ label: e.target.value })}
-            placeholder="Ex. 10 000 € de profit"
+            placeholder="Ex. Épargner 5 000 €"
             autoFocus={isNew}
           />
         </Field>
@@ -125,7 +125,7 @@ export function CategorySheet({ target, onClose, onSave, onDelete }) {
             className="input"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Ex. Trading"
+            placeholder="Ex. Finances"
             autoFocus={!cat}
             onKeyDown={(e) => e.key === 'Enter' && save()}
           />

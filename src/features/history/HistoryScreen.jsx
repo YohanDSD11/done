@@ -68,17 +68,21 @@ function SleepBars({ state, keys }) {
 export default function HistoryScreen() {
   const { state } = useStore();
   const { today, setDate, setTab } = useNav();
+  const { settings } = state;
   const [filter, setFilter] = useState('global');
   const [range, setRange] = useState(30);
   const [selected, setSelected] = useState(null);
 
+  const filters = settings.trackTreatment ? FILTERS : FILTERS.filter((f) => f.id !== 'treatment');
+  const activeFilter = filters.some((f) => f.id === filter) ? filter : 'global';
+
   const keys = lastDays(today, range);
-  const days = keys.map((key) => ({ key, value: dayValue(state, key, filter) }));
+  const days = keys.map((key) => ({ key, value: dayValue(state, key, activeFilter) }));
   const first = firstLogKey(state);
   const hasData = !!first;
 
-  const v7 = countValidated(state, today, 7, filter);
-  const v30 = countValidated(state, today, 30, filter);
+  const v7 = countValidated(state, today, 7, activeFilter);
+  const v30 = countValidated(state, today, 30, activeFilter);
 
   const cats = state.killlist;
   const kTotal = cats.reduce((n, c) => n + c.items.length, 0);
@@ -86,7 +90,7 @@ export default function HistoryScreen() {
   const reviewsDone = state.reviews.filter((r) => r.status === 'done').length;
 
   const sel = selected && days.find((d) => d.key === selected);
-  const selFloor = sel ? dayFloor(state, sel.key, filter === 'sleep' ? 'global' : filter) : null;
+  const selFloor = sel ? dayFloor(state, sel.key, activeFilter === 'sleep' ? 'global' : activeFilter) : null;
   const selSleep = sel ? state.logs[sel.key]?.sleep : null;
 
   return (
@@ -94,14 +98,14 @@ export default function HistoryScreen() {
       <ScreenHeader title="Historique" subtitle="Vue factuelle, sans jugement" />
 
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtre">
-        {FILTERS.map((f) => (
+        {filters.map((f) => (
           <button
             key={f.id}
             role="tab"
-            aria-selected={filter === f.id}
+            aria-selected={activeFilter === f.id}
             onClick={() => setFilter(f.id)}
             className={`h-9 px-3.5 rounded-full text-[13px] border transition-colors duration-150 ${
-              filter === f.id ? 'bg-raised border-amber/50 text-ink' : 'border-line text-mute hover:text-ink'
+              activeFilter === f.id ? 'bg-raised border-amber/50 text-ink' : 'border-line text-mute hover:text-ink'
             }`}
           >
             {f.label}
@@ -177,18 +181,22 @@ export default function HistoryScreen() {
       <div className="grid grid-cols-2 gap-3 mt-4">
         <Stat label="Jours validés · 7 j" value={v7} sub="/ 7" />
         <Stat label="Jours validés · 30 j" value={v30} sub="/ 30" />
-        <Stat label="Série traitement" value={streak(state, today, 'treatment')} sub="j" />
+        {settings.trackTreatment ? (
+          <Stat label="Série traitement" value={streak(state, today, 'treatment')} sub="j" />
+        ) : (
+          <Stat label="Série globale" value={streak(state, today, 'global')} sub="j" />
+        )}
         <Stat label="Série hygiène" value={streak(state, today, 'hygiene')} sub="j" />
       </div>
       <p className="text-xs text-mute mt-2 px-1">
-        « Validé » = 100 % du filtre « {FILTERS.find((f) => f.id === filter).label} » ce jour-là. Les séries comptent des jours consécutifs.
+        « Validé » = 100 % du filtre « {FILTERS.find((f) => f.id === activeFilter).label} » ce jour-là. Les séries comptent des jours consécutifs.
       </p>
 
       <div className="mt-6 space-y-4">
         <SleepBars state={state} keys={lastDays(today, 14)} />
 
         <div className="card p-4">
-          <h3 className="font-medium mb-3">Kill-List 2027</h3>
+          <h3 className="font-medium mb-3">Kill-List</h3>
           {kTotal === 0 ? (
             <p className="text-sm text-mute">Aucune case pour l'instant.</p>
           ) : (
@@ -217,7 +225,7 @@ export default function HistoryScreen() {
         </div>
 
         <div className="card p-4 flex items-center justify-between">
-          <h3 className="font-medium">Bilans 2027</h3>
+          <h3 className="font-medium">Bilans</h3>
           <span className="text-sm tabular-nums text-mute">
             {state.reviews.length ? `${reviewsDone} faits sur ${state.reviews.length}` : 'Aucun bilan'}
           </span>

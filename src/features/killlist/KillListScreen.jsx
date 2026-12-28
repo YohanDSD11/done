@@ -25,7 +25,7 @@ export default function KillListScreen() {
   return (
     <>
       <ScreenHeader
-        title="Kill-List 2027"
+        title="Kill-List"
         actions={
           <button
             className={`icon-btn ${editing ? 'text-amber bg-raised' : ''}`}
@@ -39,7 +39,7 @@ export default function KillListScreen() {
 
       <div className="card p-4 mb-6">
         <p className="text-sm text-mute leading-relaxed">
-          Règle binaire : au 31 décembre 2027, la case est cochée ou elle ne l'est pas.
+          Règle binaire : à l'échéance fixée, la case est cochée ou elle ne l'est pas.
         </p>
         {total > 0 && (
           <div className="mt-3.5 flex items-center gap-3">
@@ -55,13 +55,13 @@ export default function KillListScreen() {
       {cats.length === 0 && !editing && (
         <EmptyState
           title="Ta Kill-List est vide"
-          text="Crée tes catégories et tes cases (avec un chiffre à suivre si besoin), ou importe un modèle depuis les Réglages."
+          text="Crée tes catégories et tes cases (avec un chiffre à suivre si besoin), ou importe une sauvegarde depuis les Réglages."
         >
           <button className="btn btn-primary" onClick={() => setEditing(true)}>
             Créer une catégorie
           </button>
           <button className="btn" onClick={() => setTab('settings')}>
-            Importer un modèle
+            Importer une sauvegarde
           </button>
         </EmptyState>
       )}

@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
 import { ClipboardPaste, Copy, Download, RotateCcw, Share2, Upload } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
+import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import Sheet, { ConfirmSheet } from '../../components/ui/Sheet.jsx';
-import { Segmented, Switch } from '../../components/ui/kit.jsx';
+import { Field, Segmented, Switch } from '../../components/ui/kit.jsx';
+import { formatShort } from '../../lib/dates.js';
 import { storage } from '../../storage/index.js';
 import AccountSection from './AccountSection.jsx';
 import {
@@ -25,11 +27,71 @@ function Section({ title, children }) {
   );
 }
 
+function PeriodFields({ period, onChange, today }) {
+  const setStart = (start) => {
+    const end = period.end && start && start > period.end ? start : period.end;
+    onChange({ ...period, start, end });
+  };
+  const setEnd = (end) => {
+    const start = period.start && end && end < period.start ? end : period.start;
+    onChange({ ...period, start, end });
+  };
+
+  let status;
+  if (!period.start && !period.end) {
+    status = "Active tant que l'option est activée (sans limite de date).";
+  } else if (period.start && today < period.start) {
+    status = `Prévue à partir du ${formatShort(period.start)}.`;
+  } else if (period.end && today > period.end) {
+    status = `Période terminée le ${formatShort(period.end)}.`;
+  } else if (period.end) {
+    status = `Active aujourd'hui · jusqu'au ${formatShort(period.end)}.`;
+  } else {
+    status = `Active depuis le ${formatShort(period.start)}.`;
+  }
+
+  return (
+    <div className="space-y-3 pt-1">
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Du (facultatif)">
+          <input
+            type="date"
+            className="input text-sm tabular-nums"
+            value={period.start}
+            onChange={(e) => setStart(e.target.value)}
+          />
+        </Field>
+        <Field label="Au (facultatif)">
+          <input
+            type="date"
+            className="input text-sm tabular-nums"
+            value={period.end}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </Field>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-mute">{status}</p>
+        {(period.start || period.end) && (
+          <button
+            type="button"
+            className="text-xs text-amber shrink-0"
+            onClick={() => onChange({ ...period, start: '', end: '' })}
+          >
+            Effacer dates
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone;
 
 export default function SettingsScreen() {
   const { state, actions, replaceAll, resetAll } = useStore();
+  const { today } = useNav();
   const { settings } = state;
   const fileRef = useRef(null);
   const [pending, setPending] = useState(null); // état importé en attente de confirmation
@@ -104,43 +166,64 @@ export default function SettingsScreen() {
         <AccountSection />
       </Section>
 
-      <Section title="Mode">
-        <Segmented
-          value={settings.mode}
-          onChange={(mode) => actions.updateSettings({ mode })}
-          options={[
-            { value: 'bts', label: 'Mode BTS' },
-            { value: 'post', label: 'Mode Post-BTS' },
-          ]}
+      <Section title="Période allégée">
+        <Switch
+          checked={settings.reducedPeriod.enabled}
+          onChange={(enabled) => actions.updateSettings({ reducedPeriod: { ...settings.reducedPeriod, enabled } })}
+          label="Activer une période allégée"
+          description="Met en pause les habitudes marquées « Masquer en période allégée » (examens, déplacements, surcharge…)."
         />
-        <p className="text-xs text-mute -mt-1">
-          Le Mode Post-BTS affiche les habitudes liées au sport. En Mode BTS, elles sont masquées.
-        </p>
-        {settings.mode === 'bts' && (
-          <Switch
-            checked={settings.showSportInBts}
-            onChange={(showSportInBts) => actions.updateSettings({ showSportInBts })}
-            label="Afficher le sport en Mode BTS"
-            description="Optionnel pendant le BTS"
+        {settings.reducedPeriod.enabled && (
+          <PeriodFields
+            period={settings.reducedPeriod}
+            today={today}
+            onChange={(reducedPeriod) => actions.updateSettings({ reducedPeriod })}
           />
         )}
       </Section>
 
       <Section title="Traitement">
-        <div>
-          <span className="label">Prises par jour</span>
-          <Segmented
-            value={settings.dosesPerDay}
-            onChange={(dosesPerDay) => actions.updateSettings({ dosesPerDay })}
-            options={[
-              { value: 1, label: '1 prise' },
-              { value: 2, label: '2 prises' },
-            ]}
-          />
-        </div>
-        <p className="text-xs text-mute -mt-1">
-          Avec 1 prise, l'habitude « seconde prise » (cochée dans sa fiche) disparaît d'Aujourd'hui et des statistiques.
-        </p>
+        <Switch
+          checked={settings.trackTreatment}
+          onChange={(trackTreatment) => actions.updateSettings({ trackTreatment })}
+          label="Suivi du traitement"
+          description="Active les habitudes de prise de traitement et leur suivi dans l'historique."
+        />
+        {settings.trackTreatment && (
+          <div className="space-y-4 pt-3 border-t border-line">
+            <div>
+              <span className="label">Prises par jour</span>
+              <Segmented
+                value={settings.dosesPerDay}
+                onChange={(dosesPerDay) => actions.updateSettings({ dosesPerDay })}
+                options={[
+                  { value: 1, label: '1 prise' },
+                  { value: 2, label: '2 prises' },
+                ]}
+              />
+              <p className="text-xs text-mute mt-2">
+                Avec 1 prise, l'habitude « seconde prise » (cochée dans sa fiche) disparaît d'Aujourd'hui et des statistiques.
+              </p>
+            </div>
+            <div className="pt-2 border-t border-line space-y-3">
+              <Switch
+                checked={settings.treatmentPeriod.enabled}
+                onChange={(enabled) =>
+                  actions.updateSettings({ treatmentPeriod: { ...settings.treatmentPeriod, enabled } })
+                }
+                label="Limiter à une période"
+                description="Masque automatiquement le suivi une fois la date de fin passée."
+              />
+              {settings.treatmentPeriod.enabled && (
+                <PeriodFields
+                  period={settings.treatmentPeriod}
+                  today={today}
+                  onChange={(treatmentPeriod) => actions.updateSettings({ treatmentPeriod })}
+                />
+              )}
+            </div>
+          </div>
+        )}
       </Section>
 
       <Section title="Données">
@@ -182,7 +265,7 @@ export default function SettingsScreen() {
           <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={onFile} />
         </div>
         <p className="text-xs text-mute -mt-1">
-          L'import remplace toutes les données actuelles. C'est aussi ici que tu charges ton modèle de départ.
+          L'import remplace toutes les données actuelles de cet appareil.
         </p>
       </Section>
 
