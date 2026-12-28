@@ -1,0 +1,141 @@
+import { Fragment, useState } from 'react';
+import { Check, Dumbbell, Pencil, Sunrise, Sunset } from 'lucide-react';
+import { useStore } from '../../state/StoreContext.jsx';
+import { useNav } from '../../state/NavContext.jsx';
+import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
+import DayNav from '../../components/ui/DayNav.jsx';
+import { AddButton, EmptyState } from '../../components/ui/kit.jsx';
+import { addDays, formatLong, formatYear } from '../../lib/dates.js';
+import { fmtClock } from '../../lib/time.js';
+import { sleepPlan } from '../../lib/sleep.js';
+import { dayFloor, isHabitHidden } from '../../lib/stats.js';
+import HabitRow from './HabitRow.jsx';
+import HabitSheet from './HabitSheet.jsx';
+
+const BLOCKS = [
+  { id: 'morning', title: 'Matin', subtitle: 'Plancher non-négociable', icon: Sunrise },
+  { id: 'evening', title: 'Soir', subtitle: 'Plancher non-négociable', icon: Sunset },
+  { id: 'bonus', title: 'Bonus / Rythme', subtitle: 'Léger, sans obligation', icon: Dumbbell },
+];
+
+export default function TodayScreen() {
+  const { state, actions } = useStore();
+  const { date, setDate, today, setTab } = useNav();
+  const [editing, setEditing] = useState(false);
+  const [sheetHabit, setSheetHabit] = useState(null);
+
+  const { settings } = state;
+  const done = new Set(state.logs[date]?.done ?? []);
+  const { done: nDone, total } = dayFloor(state, date);
+  const modePost = settings.mode === 'post';
+  const sleepTarget = sleepPlan(settings.wakeTime, settings.targetCycles, settings.latencyMin);
+
+  const go = (delta) => setDate(delta === 0 ? today : addDays(date, delta));
+  const saveHabit = (id, data) => (id ? actions.updateHabit(id, data) : actions.addHabit(data));
+
+  return (
+    <>
+      <ScreenHeader
+        title={formatLong(date)}
+        subtitle={formatYear(date)}
+        actions={
+          <button
+            className={`icon-btn ${editing ? 'text-amber bg-raised' : ''}`}
+            onClick={() => setEditing((e) => !e)}
+            aria-label={editing ? 'Terminer la modification' : 'Modifier les habitudes'}
+          >
+            {editing ? <Check size={19} /> : <Pencil size={18} />}
+          </button>
+        }
+      />
+
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <button
+          onClick={() => actions.updateSettings({ mode: modePost ? 'bts' : 'post' })}
+          className="inline-flex items-center gap-2 h-8 px-3 rounded-full border border-amber/40 text-[13px] text-amber hover:bg-amber/10 transition-colors duration-150"
+          aria-label="Changer de mode"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-amber" />
+          {modePost ? 'Mode Post-BTS' : 'Mode BTS'}
+        </button>
+        {total > 0 && (
+          <div className="flex items-center gap-2.5 text-sm text-mute" aria-label="Taux de validation du jour">
+            <div className="h-1 w-14 rounded-full bg-line overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${nDone === total ? 'bg-moss' : 'bg-amber'}`}
+                style={{ width: `${(nDone / total) * 100}%` }}
+              />
+            </div>
+            <span className="tabular-nums">
+              <span className="text-ink font-medium">{nDone}</span>/{total}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <DayNav date={date} today={today} onChange={go} prevLabel="Jour précédent" nextLabel="Jour suivant" />
+
+      <div className="mt-5 space-y-7">
+        {state.habits.length === 0 && !editing && (
+          <EmptyState
+            title="Aucune habitude pour l'instant"
+            text="Ajoute tes habitudes du matin, du soir et du rythme, ou importe un modèle depuis les Réglages."
+          >
+            <button className="btn btn-primary" onClick={() => setEditing(true)}>
+              Ajouter des habitudes
+            </button>
+            <button className="btn" onClick={() => setTab('settings')}>
+              Importer un modèle
+            </button>
+          </EmptyState>
+        )}
+
+        {(state.habits.length > 0 || editing) &&
+          BLOCKS.map(({ id, title, subtitle, icon: Icon }) => {
+            const list = state.habits.filter((h) => h.block === id && (editing || !isHabitHidden(settings, h)));
+            if (!editing && list.length === 0) return null;
+            return (
+              <section key={id}>
+                <div className="flex items-center gap-2.5 mb-2.5 px-0.5">
+                  <Icon size={16} className="text-amber" strokeWidth={1.8} />
+                  <h2 className="font-medium">{title}</h2>
+                  <span className="section-title ml-auto">{subtitle}</span>
+                </div>
+                <div className="space-y-2">
+                  {list.map((h, i) => (
+                    <Fragment key={h.id}>
+                      <HabitRow
+                        habit={h}
+                        done={done.has(h.id)}
+                        onToggle={() => actions.toggleHabit(date, h.id)}
+                        editing={editing}
+                        hidden={isHabitHidden(settings, h)}
+                        extra={h.screens ? `Cible : au lit à ${fmtClock(sleepTarget.bed)}` : null}
+                        onEdit={() => setSheetHabit(h)}
+                        onUp={() => actions.moveHabit(h.id, -1)}
+                        onDown={() => actions.moveHabit(h.id, 1)}
+                        canUp={i > 0}
+                        canDown={i < list.length - 1}
+                      />
+                    </Fragment>
+                  ))}
+                  {editing && <AddButton onClick={() => setSheetHabit({ block: id })}>Ajouter</AddButton>}
+                </div>
+              </section>
+            );
+          })}
+      </div>
+
+      {nDone < total && date < today && (
+        <p className="text-xs text-mute text-center mt-6">{nDone} sur {total} validées ce jour-là.</p>
+      )}
+
+      <HabitSheet
+        habit={sheetHabit}
+        onClose={() => setSheetHabit(null)}
+        onSave={saveHabit}
+        onDelete={actions.deleteHabit}
+      />
+    </>
+  );
+}

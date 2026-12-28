@@ -1,0 +1,88 @@
+import { addDays, toKey } from './dates.js';
+import { SLEEP_GOAL_MIN } from './sleep.js';
+
+export const FILTERS = [
+  { id: 'global', label: 'Global' },
+  { id: 'treatment', label: 'Traitement' },
+  { id: 'hygiene', label: 'Hygiène' },
+  { id: 'sleep', label: 'Sommeil 7h30+' },
+];
+
+/** Une habitude est-elle affichée avec les réglages actuels ? */
+export function isHabitHidden(settings, h) {
+  if (h.secondDose && settings.dosesPerDay === 1) return true;
+  if (h.sport && settings.mode === 'bts' && !settings.showSportInBts) return true;
+  return false;
+}
+
+export const visibleHabits = (state) => state.habits.filter((h) => !isHabitHidden(state.settings, h));
+
+/** Habitudes "plancher" = matin + soir (le bonus ne compte pas dans le taux). */
+export const floorHabits = (state) => visibleHabits(state).filter((h) => h.block !== 'bonus');
+
+const floorFor = (state, filter) => {
+  const floor = floorHabits(state);
+  if (filter === 'treatment') return floor.filter((h) => h.tag === 'treatment');
+  if (filter === 'hygiene') return floor.filter((h) => h.tag === 'hygiene');
+  return floor;
+};
+
+/** { done, total } pour un jour ; total = 0 si rien à évaluer. */
+export function dayFloor(state, key, filter = 'global') {
+  const list = floorFor(state, filter);
+  const done = new Set(state.logs[key]?.done ?? []);
+  return { done: list.filter((h) => done.has(h.id)).length, total: list.length };
+}
+
+/** Valeur 0..1 d'un jour pour un filtre, ou null si non évaluable. */
+export function dayValue(state, key, filter) {
+  if (filter === 'sleep') {
+    const s = state.logs[key]?.sleep;
+    if (!s) return null;
+    return s.minutes >= SLEEP_GOAL_MIN ? 1 : 0;
+  }
+  const { done, total } = dayFloor(state, key, filter);
+  return total === 0 ? null : done / total;
+}
+
+export const firstLogKey = (state) => Object.keys(state.logs).sort()[0] ?? null;
+
+/** Nombre de jours "validés" (valeur = 1) sur les n derniers jours (aujourd'hui inclus). */
+export function countValidated(state, today, n, filter) {
+  let c = 0;
+  for (let i = 0; i < n; i++) if (dayValue(state, addDays(today, -i), filter) === 1) c++;
+  return c;
+}
+
+/** Série en cours : jours consécutifs à 100 %. Aujourd'hui n'interrompt pas la série tant qu'il n'est pas complet. */
+export function streak(state, today, filter) {
+  const first = firstLogKey(state);
+  if (!first) return 0;
+  let key = today;
+  if (dayValue(state, key, filter) !== 1) key = addDays(key, -1);
+  let n = 0;
+  while (key >= first && dayValue(state, key, filter) === 1) {
+    n++;
+    key = addDays(key, -1);
+  }
+  return n;
+}
+
+export function lastDays(today, n) {
+  return Array.from({ length: n }, (_, i) => addDays(today, -(n - 1 - i)));
+}
+
+export function sleepAverage(state, keys) {
+  const vals = keys.map((k) => state.logs[k]?.sleep?.minutes).filter((v) => typeof v === 'number');
+  return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+}
+
+/** Progression 0..1 d'un tracker (gère les valeurs négatives et décroissantes). */
+export function trackerRatio(t) {
+  if (!t) return 0;
+  const span = t.target - t.start;
+  if (span === 0) return t.current === t.target ? 1 : 0;
+  return Math.min(1, Math.max(0, (t.current - t.start) / span));
+}
+
+export { toKey };

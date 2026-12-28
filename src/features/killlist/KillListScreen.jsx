@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import { Check, Pencil } from 'lucide-react';
+import { useStore } from '../../state/StoreContext.jsx';
+import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
+import { AddButton, EditControls, EmptyState, ProgressBar } from '../../components/ui/kit.jsx';
+import { useNav } from '../../state/NavContext.jsx';
+import ItemRow from './ItemRow.jsx';
+import { CategorySheet, ItemSheet } from './Sheets.jsx';
+
+export default function KillListScreen() {
+  const { state, actions } = useStore();
+  const { setTab } = useNav();
+  const [editing, setEditing] = useState(false);
+  const [itemTarget, setItemTarget] = useState(null);
+  const [catTarget, setCatTarget] = useState(null);
+
+  const cats = state.killlist;
+  const total = cats.reduce((n, c) => n + c.items.length, 0);
+  const done = cats.reduce((n, c) => n + c.items.filter((i) => i.done).length, 0);
+
+  const saveItem = (catId, itemId, data) =>
+    itemId ? actions.updateItem(itemId, data) : actions.addItem(catId, data);
+  const saveCat = (id, name) => (id ? actions.renameCategory(id, name) : actions.addCategory(name));
+
+  return (
+    <>
+      <ScreenHeader
+        title="Kill-List 2027"
+        actions={
+          <button
+            className={`icon-btn ${editing ? 'text-amber bg-raised' : ''}`}
+            onClick={() => setEditing((e) => !e)}
+            aria-label={editing ? 'Terminer la modification' : 'Modifier la Kill-List'}
+          >
+            {editing ? <Check size={19} /> : <Pencil size={18} />}
+          </button>
+        }
+      />
+
+      <div className="card p-4 mb-6">
+        <p className="text-sm text-mute leading-relaxed">
+          Règle binaire : au 31 décembre 2027, la case est cochée ou elle ne l'est pas.
+        </p>
+        {total > 0 && (
+          <div className="mt-3.5 flex items-center gap-3">
+            <ProgressBar value={total ? done / total : 0} />
+            <span className="text-sm tabular-nums shrink-0">
+              <span className="font-semibold">{done}</span>
+              <span className="text-mute"> / {total}</span>
+            </span>
+          </div>
+        )}
+      </div>
+
+      {cats.length === 0 && !editing && (
+        <EmptyState
+          title="Ta Kill-List est vide"
+          text="Crée tes catégories et tes cases (avec un chiffre à suivre si besoin), ou importe un modèle depuis les Réglages."
+        >
+          <button className="btn btn-primary" onClick={() => setEditing(true)}>
+            Créer une catégorie
+          </button>
+          <button className="btn" onClick={() => setTab('settings')}>
+            Importer un modèle
+          </button>
+        </EmptyState>
+      )}
+
+      <div className="space-y-5">
+        {cats.map((cat, ci) => {
+          const cDone = cat.items.filter((i) => i.done).length;
+          return (
+            <section key={cat.id} className="card overflow-hidden">
+              <div className="flex items-center gap-2 px-4 h-12 border-b border-line">
+                <h2 className="font-medium truncate min-w-0">{cat.name}</h2>
+                <span className="text-xs text-mute tabular-nums ml-1">
+                  {cDone}/{cat.items.length}
+                </span>
+                {editing && (
+                  <div className="ml-auto -mr-2">
+                    <EditControls
+                      onEdit={() => setCatTarget({ cat })}
+                      onUp={() => actions.moveCategory(cat.id, -1)}
+                      onDown={() => actions.moveCategory(cat.id, 1)}
+                      canUp={ci > 0}
+                      canDown={ci < cats.length - 1}
+                    />
+                  </div>
+                )}
+              </div>
+              <div className="divide-y divide-line">
+                {cat.items.map((item, ii) => (
+                  <ItemRow
+                    key={item.id}
+                    item={item}
+                    editing={editing}
+                    actions={actions}
+                    onEdit={() => setItemTarget({ catId: cat.id, item })}
+                    canUp={ii > 0}
+                    canDown={ii < cat.items.length - 1}
+                  />
+                ))}
+                {cat.items.length === 0 && !editing && (
+                  <p className="px-4 py-4 text-sm text-mute">Aucune case dans cette catégorie.</p>
+                )}
+              </div>
+              {editing && (
+                <div className="p-3 border-t border-line">
+                  <AddButton onClick={() => setItemTarget({ catId: cat.id })}>Ajouter une case</AddButton>
+                </div>
+              )}
+            </section>
+          );
+        })}
+        {editing && <AddButton onClick={() => setCatTarget({})}>Ajouter une catégorie</AddButton>}
+      </div>
+
+      <ItemSheet
+        target={itemTarget}
+        onClose={() => setItemTarget(null)}
+        onSave={saveItem}
+        onDelete={actions.deleteItem}
+      />
+      <CategorySheet
+        target={catTarget}
+        onClose={() => setCatTarget(null)}
+        onSave={saveCat}
+        onDelete={actions.deleteCategory}
+      />
+    </>
+  );
+}

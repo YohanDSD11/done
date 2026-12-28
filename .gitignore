@@ -1,0 +1,10 @@
+node_modules
+dist
+.DS_Store
+
+# Tes données personnelles : ne JAMAIS publier (le dépôt peut être public)
+private/
+.env.local
+.env*.local
+*.sauvegarde.json
+done-sauvegarde-*.json

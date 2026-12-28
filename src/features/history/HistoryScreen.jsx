@@ -1,0 +1,228 @@
+import { useState } from 'react';
+import { useStore } from '../../state/StoreContext.jsx';
+import { useNav } from '../../state/NavContext.jsx';
+import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
+import { ProgressBar } from '../../components/ui/kit.jsx';
+import {
+  FILTERS,
+  countValidated,
+  dayFloor,
+  dayValue,
+  firstLogKey,
+  lastDays,
+  sleepAverage,
+  streak,
+} from '../../lib/stats.js';
+import { formatLong, weekdayMon } from '../../lib/dates.js';
+import { fmtDuration } from '../../lib/time.js';
+import { SLEEP_GOAL_MIN } from '../../lib/sleep.js';
+import Heatmap from './Heatmap.jsx';
+
+const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+
+function Stat({ label, value, sub }) {
+  return (
+    <div className="card p-4">
+      <p className="text-xs text-mute">{label}</p>
+      <p className="mt-1.5 text-2xl font-semibold tabular-nums tracking-tight">
+        {value}
+        {sub && <span className="text-sm font-normal text-mute"> {sub}</span>}
+      </p>
+    </div>
+  );
+}
+
+function SleepBars({ state, keys }) {
+  const max = 600;
+  const avg = sleepAverage(state, keys);
+  return (
+    <div className="card p-4">
+      <div className="flex items-baseline justify-between mb-3">
+        <h3 className="font-medium">Sommeil · 14 dernières nuits</h3>
+        <span className="text-xs text-mute tabular-nums">{avg ? `moy. ${fmtDuration(avg)}` : 'aucune nuit'}</span>
+      </div>
+      <div className="relative flex items-end gap-1 h-24">
+        <div
+          className="absolute inset-x-0 border-t border-dashed border-line"
+          style={{ bottom: `${(SLEEP_GOAL_MIN / max) * 100}%` }}
+        />
+        {keys.map((k) => {
+          const s = state.logs[k]?.sleep;
+          return (
+            <div key={k} className="flex-1 h-full flex items-end" title={s ? fmtDuration(s.minutes) : 'non renseigné'}>
+              <div
+                className={`w-full rounded-sm transition-all duration-500 ${
+                  s ? (s.minutes >= SLEEP_GOAL_MIN ? 'bg-moss' : 'bg-amber/70') : 'bg-line/60'
+                }`}
+                style={{ height: s ? `${Math.min(100, (s.minutes / max) * 100)}%` : '4%' }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-[11px] text-mute mt-2">Trait pointillé : 7h30</p>
+    </div>
+  );
+}
+
+export default function HistoryScreen() {
+  const { state } = useStore();
+  const { today, setDate, setTab } = useNav();
+  const [filter, setFilter] = useState('global');
+  const [range, setRange] = useState(30);
+  const [selected, setSelected] = useState(null);
+
+  const keys = lastDays(today, range);
+  const days = keys.map((key) => ({ key, value: dayValue(state, key, filter) }));
+  const first = firstLogKey(state);
+  const hasData = !!first;
+
+  const v7 = countValidated(state, today, 7, filter);
+  const v30 = countValidated(state, today, 30, filter);
+
+  const cats = state.killlist;
+  const kTotal = cats.reduce((n, c) => n + c.items.length, 0);
+  const kDone = cats.reduce((n, c) => n + c.items.filter((i) => i.done).length, 0);
+  const reviewsDone = state.reviews.filter((r) => r.status === 'done').length;
+
+  const sel = selected && days.find((d) => d.key === selected);
+  const selFloor = sel ? dayFloor(state, sel.key, filter === 'sleep' ? 'global' : filter) : null;
+  const selSleep = sel ? state.logs[sel.key]?.sleep : null;
+
+  return (
+    <>
+      <ScreenHeader title="Historique" subtitle="Vue factuelle, sans jugement" />
+
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtre">
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            role="tab"
+            aria-selected={filter === f.id}
+            onClick={() => setFilter(f.id)}
+            className={`h-9 px-3.5 rounded-full text-[13px] border transition-colors duration-150 ${
+              filter === f.id ? 'bg-raised border-amber/50 text-ink' : 'border-line text-mute hover:text-ink'
+            }`}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      <section className="card p-4">
+        <div className="flex items-center justify-between mb-3.5">
+          <h2 className="font-medium">{range} derniers jours</h2>
+          <div className="flex gap-1 text-xs">
+            {[30, 90].map((r) => (
+              <button
+                key={r}
+                onClick={() => setRange(r)}
+                className={`px-2.5 h-7 rounded-full transition-colors duration-150 ${range === r ? 'bg-raised text-ink' : 'text-mute'}`}
+              >
+                {r} j
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 gap-1.5 mb-1.5">
+          {WEEKDAYS.map((d, i) => (
+            <span key={i} className="text-center text-[10px] text-mute">
+              {d}
+            </span>
+          ))}
+        </div>
+        <Heatmap
+          days={days}
+          today={today}
+          firstKey={first}
+          offset={weekdayMon(keys[0])}
+          selected={selected}
+          onSelect={(k) => setSelected(k === selected ? null : k)}
+        />
+
+        <div className="flex items-center justify-between mt-3.5 text-[11px] text-mute">
+          <span>{hasData ? 'Touche un jour pour le détail' : 'Les jours se colorent dès que tu coches une habitude'}</span>
+          <span className="flex items-center gap-1.5">
+            moins
+            {[0, 0.34, 0.67, 1].map((v) => (
+              <span key={v} className="h-2.5 w-2.5 rounded-[3px]" style={{ background: `color-mix(in srgb, #2F5D4B ${v * 100}%, #23262C)` }} />
+            ))}
+            plus
+          </span>
+        </div>
+
+        {sel && (
+          <div className="mt-3.5 pt-3.5 border-t border-line flex items-center justify-between gap-3">
+            <div className="text-sm min-w-0">
+              <p className="font-medium">{formatLong(sel.key)}</p>
+              <p className="text-xs text-mute tabular-nums mt-0.5">
+                {selFloor.total > 0 ? `${selFloor.done}/${selFloor.total} validées` : 'Aucune habitude'}
+                {selSleep ? ` · nuit ${selSleep.label || fmtDuration(selSleep.minutes)}` : ''}
+              </p>
+            </div>
+            <button
+              className="btn btn-sm shrink-0"
+              onClick={() => {
+                setDate(sel.key);
+                setTab('today');
+              }}
+            >
+              Ouvrir ce jour
+            </button>
+          </div>
+        )}
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 mt-4">
+        <Stat label="Jours validés · 7 j" value={v7} sub="/ 7" />
+        <Stat label="Jours validés · 30 j" value={v30} sub="/ 30" />
+        <Stat label="Série traitement" value={streak(state, today, 'treatment')} sub="j" />
+        <Stat label="Série hygiène" value={streak(state, today, 'hygiene')} sub="j" />
+      </div>
+      <p className="text-xs text-mute mt-2 px-1">
+        « Validé » = 100 % du filtre « {FILTERS.find((f) => f.id === filter).label} » ce jour-là. Les séries comptent des jours consécutifs.
+      </p>
+
+      <div className="mt-6 space-y-4">
+        <SleepBars state={state} keys={lastDays(today, 14)} />
+
+        <div className="card p-4">
+          <h3 className="font-medium mb-3">Kill-List 2027</h3>
+          {kTotal === 0 ? (
+            <p className="text-sm text-mute">Aucune case pour l'instant.</p>
+          ) : (
+            <>
+              <div className="flex items-center gap-3">
+                <ProgressBar value={kDone / kTotal} />
+                <span className="text-sm tabular-nums shrink-0">
+                  {kDone} <span className="text-mute">/ {kTotal}</span>
+                </span>
+              </div>
+              <ul className="mt-4 space-y-2.5">
+                {cats.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 text-sm">
+                    <span className="flex-1 min-w-0 truncate text-mute">{c.name}</span>
+                    <div className="w-20 shrink-0">
+                      <ProgressBar value={c.items.length ? c.items.filter((i) => i.done).length / c.items.length : 0} />
+                    </div>
+                    <span className="w-9 text-right tabular-nums text-xs text-mute">
+                      {c.items.filter((i) => i.done).length}/{c.items.length}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+
+        <div className="card p-4 flex items-center justify-between">
+          <h3 className="font-medium">Bilans 2027</h3>
+          <span className="text-sm tabular-nums text-mute">
+            {state.reviews.length ? `${reviewsDone} faits sur ${state.reviews.length}` : 'Aucun bilan'}
+          </span>
+        </div>
+      </div>
+    </>
+  );
+}

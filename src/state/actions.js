@@ -1,0 +1,128 @@
+import { moveInArray, uid } from '../lib/utils.js';
+
+/**
+ * Toutes les mutations de données. `update(mutator)` fournit une copie profonde de l'état
+ * que le mutator modifie librement.
+ */
+export function createActions(update) {
+  const logOf = (s, date) => (s.logs[date] ??= { done: [], sleep: null });
+
+  return {
+    // ---- Réglages
+    updateSettings: (patch) => update((s) => void Object.assign(s.settings, patch)),
+
+    // ---- Habitudes (onglet Aujourd'hui)
+    toggleHabit: (date, id) =>
+      update((s) => {
+        const log = logOf(s, date);
+        const i = log.done.indexOf(id);
+        if (i >= 0) log.done.splice(i, 1);
+        else log.done.push(id);
+      }),
+    setSleep: (date, sleep) =>
+      update((s) => {
+        logOf(s, date).sleep = sleep;
+      }),
+    addHabit: (habit) => update((s) => void s.habits.push({ id: uid('h'), hint: '', tag: null, ...habit })),
+    updateHabit: (id, patch) =>
+      update((s) => {
+        const h = s.habits.find((x) => x.id === id);
+        if (h) Object.assign(h, patch);
+      }),
+    deleteHabit: (id) =>
+      update((s) => {
+        s.habits = s.habits.filter((h) => h.id !== id);
+      }),
+    moveHabit: (id, dir) =>
+      update((s) => {
+        const h = s.habits.find((x) => x.id === id);
+        if (!h) return;
+        // Voisin dans le même bloc, pour que "monter/descendre" soit toujours visible.
+        const idx = s.habits.indexOf(h);
+        let j = idx + dir;
+        while (j >= 0 && j < s.habits.length && s.habits[j].block !== h.block) j += dir;
+        if (j < 0 || j >= s.habits.length) return;
+        [s.habits[idx], s.habits[j]] = [s.habits[j], s.habits[idx]];
+      }),
+
+    // ---- Kill-List
+    addCategory: (name) => update((s) => void s.killlist.push({ id: uid('c'), name, items: [] })),
+    renameCategory: (id, name) =>
+      update((s) => {
+        const c = s.killlist.find((x) => x.id === id);
+        if (c) c.name = name;
+      }),
+    deleteCategory: (id) =>
+      update((s) => {
+        s.killlist = s.killlist.filter((c) => c.id !== id);
+      }),
+    moveCategory: (id, dir) =>
+      update((s) =>
+        moveInArray(
+          s.killlist,
+          s.killlist.findIndex((c) => c.id === id),
+          dir,
+        ),
+      ),
+    addItem: (catId, item) =>
+      update((s) => {
+        const c = s.killlist.find((x) => x.id === catId);
+        if (c) c.items.push({ id: uid('k'), done: false, tracker: null, ...item });
+      }),
+    updateItem: (itemId, patch) =>
+      update((s) => {
+        for (const c of s.killlist) {
+          const it = c.items.find((x) => x.id === itemId);
+          if (it) return void Object.assign(it, patch);
+        }
+      }),
+    deleteItem: (itemId) =>
+      update((s) => {
+        for (const c of s.killlist) c.items = c.items.filter((x) => x.id !== itemId);
+      }),
+    moveItem: (itemId, dir) =>
+      update((s) => {
+        for (const c of s.killlist) {
+          const i = c.items.findIndex((x) => x.id === itemId);
+          if (i >= 0) return moveInArray(c.items, i, dir);
+        }
+      }),
+    toggleItem: (itemId) =>
+      update((s) => {
+        for (const c of s.killlist) {
+          const it = c.items.find((x) => x.id === itemId);
+          if (it) return void (it.done = !it.done);
+        }
+      }),
+    setTrackerValue: (itemId, value) =>
+      update((s) => {
+        for (const c of s.killlist) {
+          const it = c.items.find((x) => x.id === itemId);
+          if (it?.tracker) return void (it.tracker.current = value);
+        }
+      }),
+
+    // ---- Bilans
+    addReview: (review) =>
+      update((s) => {
+        s.reviews.push({
+          id: uid('r'),
+          status: 'upcoming',
+          subtitle: '',
+          highlights: '',
+          blockers: '',
+          adjustment: '',
+          ...review,
+        });
+      }),
+    updateReview: (id, patch) =>
+      update((s) => {
+        const r = s.reviews.find((x) => x.id === id);
+        if (r) Object.assign(r, patch);
+      }),
+    deleteReview: (id) =>
+      update((s) => {
+        s.reviews = s.reviews.filter((r) => r.id !== id);
+      }),
+  };
+}

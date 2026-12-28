@@ -1,0 +1,124 @@
+// Schéma des données + normalisation (utilisée au chargement ET à l'import).
+export const SCHEMA_VERSION = 1;
+
+export const DEFAULT_SETTINGS = {
+  mode: 'bts', // 'bts' | 'post'
+  showSportInBts: false,
+  dosesPerDay: 2, // 1 ou 2 prises de traitement / jour
+  wakeTime: '06:45',
+  wakePresets: ['06:45', '07:00'],
+  latencyMin: 15,
+  targetCycles: 5, // 5 ou 6
+  lastExport: null,
+};
+
+export const createEmptyState = () => ({
+  app: 'done',
+  version: SCHEMA_VERSION,
+  updatedAt: null, // horodatage de la dernière modification (sert à la synchro compte)
+  settings: { ...DEFAULT_SETTINGS },
+  habits: [], // { id, block, label, hint?, tag, sport?, secondDose?, screens? }
+  logs: {}, // { 'YYYY-MM-DD': { done: [habitId], sleep: { minutes, label } | null } }
+  killlist: [], // [{ id, name, items: [{ id, label, done, tracker }] }]
+  reviews: [], // [{ id, date, title, subtitle, status, highlights, blockers, adjustment }]
+});
+
+export const hasContent = (s) =>
+  s.habits.length > 0 || s.killlist.length > 0 || s.reviews.length > 0 || Object.keys(s.logs).length > 0;
+
+const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+const str = (v, d = '') => (typeof v === 'string' ? v : d);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const arr = (v) => (Array.isArray(v) ? v : []);
+const HM = /^\d{1,2}:\d{2}$/;
+const KEY = /^\d{4}-\d{2}-\d{2}$/;
+
+function normHabit(h) {
+  if (!isObj(h) || !h.id || typeof h.label !== 'string') return null;
+  return {
+    id: String(h.id),
+    block: ['morning', 'evening', 'bonus'].includes(h.block) ? h.block : 'bonus',
+    label: h.label,
+    hint: str(h.hint),
+    tag: h.tag === 'treatment' || h.tag === 'hygiene' ? h.tag : null,
+    sport: !!h.sport,
+    secondDose: !!h.secondDose,
+    screens: !!h.screens,
+  };
+}
+
+function normTracker(t) {
+  if (!isObj(t)) return null;
+  const start = num(t.start);
+  const target = num(t.target);
+  if (start === null || target === null) return null;
+  return { start, target, current: num(t.current) ?? start, unit: str(t.unit) };
+}
+
+function normItem(i) {
+  if (!isObj(i) || !i.id || typeof i.label !== 'string') return null;
+  return { id: String(i.id), label: i.label, done: !!i.done, tracker: normTracker(i.tracker) };
+}
+
+function normCategory(c) {
+  if (!isObj(c) || !c.id || typeof c.name !== 'string') return null;
+  return { id: String(c.id), name: c.name, items: arr(c.items).map(normItem).filter(Boolean) };
+}
+
+function normReview(r) {
+  if (!isObj(r) || !r.id) return null;
+  return {
+    id: String(r.id),
+    date: KEY.test(r.date) ? r.date : '',
+    title: str(r.title, 'Bilan'),
+    subtitle: str(r.subtitle),
+    status: r.status === 'done' ? 'done' : 'upcoming',
+    highlights: str(r.highlights),
+    blockers: str(r.blockers),
+    adjustment: str(r.adjustment),
+  };
+}
+
+function normLogs(logs) {
+  const out = {};
+  if (!isObj(logs)) return out;
+  for (const [k, v] of Object.entries(logs)) {
+    if (!KEY.test(k) || !isObj(v)) continue;
+    const minutes = isObj(v.sleep) ? num(v.sleep.minutes) : null;
+    out[k] = {
+      done: arr(v.done).map(String),
+      sleep: minutes === null ? null : { minutes, label: str(v.sleep.label) },
+    };
+  }
+  return out;
+}
+
+/** Valide et complète un objet brut. Lève une Error lisible si le format est inconnu. */
+export function normalizeState(raw) {
+  if (!isObj(raw)) throw new Error('Le fichier ne contient pas de données valides.');
+  if (raw.app !== 'done' && !('habits' in raw || 'killlist' in raw || 'logs' in raw)) {
+    throw new Error('Ce fichier ne ressemble pas à une sauvegarde Done.');
+  }
+  const s = isObj(raw.settings) ? raw.settings : {};
+  const settings = { ...DEFAULT_SETTINGS };
+  if (s.mode === 'bts' || s.mode === 'post') settings.mode = s.mode;
+  if (typeof s.showSportInBts === 'boolean') settings.showSportInBts = s.showSportInBts;
+  if (s.dosesPerDay === 1 || s.dosesPerDay === 2) settings.dosesPerDay = s.dosesPerDay;
+  if (HM.test(s.wakeTime)) settings.wakeTime = s.wakeTime.padStart(5, '0');
+  const presets = arr(s.wakePresets).filter((p) => HM.test(p)).slice(0, 4);
+  if (presets.length) settings.wakePresets = presets.map((p) => p.padStart(5, '0'));
+  if (num(s.latencyMin) !== null) settings.latencyMin = Math.min(120, Math.max(0, s.latencyMin));
+  if (s.targetCycles === 5 || s.targetCycles === 6) settings.targetCycles = s.targetCycles;
+  if (typeof s.lastExport === 'string') settings.lastExport = s.lastExport;
+
+  return {
+    app: 'done',
+    version: SCHEMA_VERSION,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : null,
+    settings,
+    habits: arr(raw.habits).map(normHabit).filter(Boolean),
+    logs: normLogs(raw.logs),
+    killlist: arr(raw.killlist).map(normCategory).filter(Boolean),
+    reviews: arr(raw.reviews).map(normReview).filter(Boolean),
+  };
+}
