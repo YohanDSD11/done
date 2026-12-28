@@ -97,14 +97,14 @@ export default function HistoryScreen() {
     <>
       <ScreenHeader title="Historique" subtitle="Vue factuelle, sans jugement" />
 
-      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Filtre">
+      <div className="mb-4 flex items-center gap-1.5 sm:gap-2" role="tablist" aria-label="Filtre">
         {filters.map((f) => (
           <button
             key={f.id}
             role="tab"
             aria-selected={activeFilter === f.id}
             onClick={() => setFilter(f.id)}
-            className={`h-9 px-3.5 rounded-full text-[13px] border transition-colors duration-150 ${
+            className={`h-9 px-2.5 sm:px-3.5 rounded-full text-[12.5px] sm:text-[13px] whitespace-nowrap border transition-colors duration-150 ${
               activeFilter === f.id ? 'bg-raised border-amber/50 text-ink' : 'border-line text-mute hover:text-ink'
             }`}
           >
@@ -161,7 +161,11 @@ export default function HistoryScreen() {
             <div className="text-sm min-w-0">
               <p className="font-medium">{formatLong(sel.key)}</p>
               <p className="text-xs text-mute tabular-nums mt-0.5">
-                {selFloor.total > 0 ? `${selFloor.done}/${selFloor.total} validées` : 'Aucune habitude'}
+                {selFloor.total > 0
+                  ? `${selFloor.done}/${selFloor.total} validées`
+                  : selFloor.skipped > 0
+                    ? 'Non prévu ce jour'
+                    : 'Aucune habitude'}
                 {selSleep ? ` · nuit ${selSleep.label || fmtDuration(selSleep.minutes)}` : ''}
               </p>
             </div>
@@ -189,7 +193,7 @@ export default function HistoryScreen() {
         <Stat label="Série hygiène" value={streak(state, today, 'hygiene')} sub="j" />
       </div>
       <p className="text-xs text-mute mt-2 px-1">
-        « Validé » = 100 % du filtre « {FILTERS.find((f) => f.id === activeFilter).label} » ce jour-là. Les séries comptent des jours consécutifs.
+        « Validé » = 100 % du filtre « {activeFilter === 'sleep' ? 'Sommeil 7h30+' : filters.find((f) => f.id === activeFilter).label} » ce jour-là. Les séries comptent des jours consécutifs.
       </p>
 
       <div className="mt-6 space-y-4">

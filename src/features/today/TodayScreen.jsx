@@ -8,7 +8,7 @@ import { AddButton, EmptyState } from '../../components/ui/kit.jsx';
 import { addDays, formatDayMonth, formatLong, formatYear } from '../../lib/dates.js';
 import { fmtClock } from '../../lib/time.js';
 import { sleepPlan } from '../../lib/sleep.js';
-import { dayFloor, isHabitHidden, isReducedActive } from '../../lib/stats.js';
+import { dayFloor, floorHabits, habitNeutralReason, isHabitHidden, isReducedActive } from '../../lib/stats.js';
 import HabitRow from './HabitRow.jsx';
 import HabitSheet from './HabitSheet.jsx';
 
@@ -25,7 +25,10 @@ export default function TodayScreen() {
   const [sheetHabit, setSheetHabit] = useState(null);
 
   const { settings } = state;
-  const done = new Set(state.logs[date]?.done ?? []);
+  const log = state.logs[date];
+  const done = new Set(log?.done ?? []);
+  const skipped = new Set(log?.skipped ?? []);
+  const activeFloor = floorHabits(state, date);
   const { done: nDone, total } = dayFloor(state, date);
   const reduced = isReducedActive(settings, date);
   const sleepTarget = sleepPlan(settings.wakeTime, settings.targetCycles, settings.latencyMin);
@@ -54,7 +57,7 @@ export default function TodayScreen() {
           {reduced ? (
             <button
               onClick={() => setTab('settings')}
-              className="inline-flex items-center gap-2 h-8 px-3 rounded-full border border-amber/40 text-[13px] text-amber hover:bg-amber/10 transition-colors duration-150"
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-amber/40 text-xs sm:text-[13px] whitespace-nowrap text-amber hover:bg-amber/10 transition-colors duration-150"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-amber" />
               Période allégée
@@ -117,7 +120,10 @@ export default function TodayScreen() {
                       <HabitRow
                         habit={h}
                         done={done.has(h.id)}
+                        skipped={skipped.has(h.id)}
+                        neutralReason={habitNeutralReason(h, activeFloor, done, skipped)}
                         onToggle={() => actions.toggleHabit(date, h.id)}
+                        onToggleSkip={() => actions.toggleSkipHabit(date, h.id)}
                         editing={editing}
                         hidden={isHabitHidden(settings, h, date)}
                         extra={h.screens ? `Cible : au lit à ${fmtClock(sleepTarget.bed)}` : null}

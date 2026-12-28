@@ -5,7 +5,7 @@ export const FILTERS = [
   { id: 'global', label: 'Global' },
   { id: 'treatment', label: 'Traitement' },
   { id: 'hygiene', label: 'Hygiène' },
-  { id: 'sleep', label: 'Sommeil 7h30+' },
+  { id: 'sleep', label: 'Sommeil' },
 ];
 
 export function isInPeriod(period, date) {
@@ -47,11 +47,71 @@ const floorFor = (state, date, filter) => {
   return floor;
 };
 
-/** { done, total } pour un jour ; total = 0 si rien à évaluer. */
+/** Groupe d'habitudes mutuellement liées sur une journée (ex. douche matin / douche soir). */
+export function habitLinkGroup(h) {
+  if (h.linkGroup) return h.linkGroup;
+  if ((h.block === 'morning' || h.block === 'evening') && /\bdouche\b/i.test(h.label)) return 'shower';
+  return null;
+}
+
+/** Raison d'état neutre sur la carte du jour, ou null si la carte est active normalement. */
+export function habitNeutralReason(habit, floor, doneSet, skippedSet) {
+  if (habit.tag === 'treatment' && skippedSet.has(habit.id)) {
+    return 'Hors total du jour';
+  }
+  const group = habitLinkGroup(habit);
+  if (group === 'shower' && !doneSet.has(habit.id)) {
+    const otherDone = floor.find((x) => x.id !== habit.id && habitLinkGroup(x) === 'shower' && doneSet.has(x.id));
+    if (otherDone) {
+      if (otherDone.block === 'morning') return 'Déjà prise ce matin';
+      if (otherDone.block === 'evening') return 'Déjà prise ce soir';
+      return 'Déjà prise';
+    }
+  }
+  return null;
+}
+
+/** { done, total, skipped } pour un jour ; total = 0 si rien à évaluer. */
 export function dayFloor(state, key, filter = 'global') {
-  const list = floorFor(state, key, filter);
-  const done = new Set(state.logs[key]?.done ?? []);
-  return { done: list.filter((h) => done.has(h.id)).length, total: list.length };
+  const floor = floorHabits(state, key);
+  const log = state.logs[key];
+  const doneSet = new Set(log?.done ?? []);
+  const skippedSet = new Set(log?.skipped ?? []);
+
+  const matches = (h) => {
+    if (filter === 'treatment') return h.tag === 'treatment';
+    if (filter === 'hygiene') return h.tag === 'hygiene';
+    return true;
+  };
+
+  let done = 0;
+  let total = 0;
+  let skipped = 0;
+  const seenGroups = new Set();
+
+  for (const h of floor) {
+    if (!matches(h)) continue;
+
+    if (h.tag === 'treatment' && skippedSet.has(h.id)) {
+      skipped++;
+      continue;
+    }
+
+    const group = habitLinkGroup(h);
+    if (group) {
+      if (seenGroups.has(group)) continue;
+      seenGroups.add(group);
+      const groupHabits = floor.filter((x) => habitLinkGroup(x) === group);
+      total++;
+      if (groupHabits.some((x) => doneSet.has(x.id))) done++;
+      continue;
+    }
+
+    total++;
+    if (doneSet.has(h.id)) done++;
+  }
+
+  return { done, total, skipped };
 }
 
 /** Valeur 0..1 d'un jour pour un filtre, ou null si non évaluable. */
@@ -67,6 +127,12 @@ export function dayValue(state, key, filter) {
 
 export const firstLogKey = (state) => Object.keys(state.logs).sort()[0] ?? null;
 
+function isNeutralDay(state, key, filter) {
+  if (filter === 'sleep') return false;
+  const { total, skipped } = dayFloor(state, key, filter);
+  return total === 0 && skipped > 0;
+}
+
 /** Nombre de jours "validés" (valeur = 1) sur les n derniers jours (aujourd'hui inclus). */
 export function countValidated(state, today, n, filter) {
   let c = 0;
@@ -74,14 +140,21 @@ export function countValidated(state, today, n, filter) {
   return c;
 }
 
-/** Série en cours : jours consécutifs à 100 %. Aujourd'hui n'interrompt pas la série tant qu'il n'est pas complet. */
+/** Série en cours : jours consécutifs à 100 %. Aujourd'hui ou un jour neutre "Non prévu" n'interrompt pas la série. */
 export function streak(state, today, filter) {
   const first = firstLogKey(state);
   if (!first) return 0;
   let key = today;
-  if (dayValue(state, key, filter) !== 1) key = addDays(key, -1);
+  if (dayValue(state, key, filter) !== 1 && !isNeutralDay(state, key, filter)) {
+    key = addDays(key, -1);
+  }
   let n = 0;
-  while (key >= first && dayValue(state, key, filter) === 1) {
+  while (key >= first) {
+    if (isNeutralDay(state, key, filter)) {
+      key = addDays(key, -1);
+      continue;
+    }
+    if (dayValue(state, key, filter) !== 1) break;
     n++;
     key = addDays(key, -1);
   }

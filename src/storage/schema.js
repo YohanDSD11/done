@@ -24,7 +24,7 @@ export const createEmptyState = () => ({
     wakePresets: [...DEFAULT_SETTINGS.wakePresets],
   },
   habits: [], // { id, block, label, hint?, tag, pauseable?, secondDose?, screens? }
-  logs: {}, // { 'YYYY-MM-DD': { done: [habitId], sleep: { minutes, label } | null } }
+  logs: {}, // { 'YYYY-MM-DD': { done: [habitId], skipped?: [habitId], sleep: { minutes, label } | null } }
   killlist: [], // [{ id, name, items: [{ id, label, done, tracker }] }]
   reviews: [], // [{ id, date, title, subtitle, status, highlights, blockers, adjustment }]
 });
@@ -102,6 +102,7 @@ function normLogs(logs) {
     const minutes = isObj(v.sleep) ? num(v.sleep.minutes) : null;
     out[k] = {
       done: arr(v.done).map(String),
+      skipped: arr(v.skipped).map(String),
       sleep: minutes === null ? null : { minutes, label: str(v.sleep.label) },
     };
   }

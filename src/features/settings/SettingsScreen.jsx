@@ -7,6 +7,7 @@ import Sheet, { ConfirmSheet } from '../../components/ui/Sheet.jsx';
 import { Field, Segmented, Switch } from '../../components/ui/kit.jsx';
 import { formatShort } from '../../lib/dates.js';
 import { storage } from '../../storage/index.js';
+import { useSync } from '../../sync/SyncContext.jsx';
 import AccountSection from './AccountSection.jsx';
 import {
   buildExport,
@@ -92,6 +93,7 @@ const isStandalone = window.matchMedia?.('(display-mode: standalone)').matches |
 export default function SettingsScreen() {
   const { state, actions, replaceAll, resetAll } = useStore();
   const { today } = useNav();
+  const sync = useSync();
   const { settings } = state;
   const fileRef = useRef(null);
   const [pending, setPending] = useState(null); // état importé en attente de confirmation
@@ -228,8 +230,9 @@ export default function SettingsScreen() {
 
       <Section title="Données">
         <p className="text-sm text-mute leading-relaxed">
-          Tout est stocké sur cet appareil. Pour passer du PC à l'iPhone sans compte (ou sauvegarder),
-          exporte puis importe le fichier JSON.
+          {sync.configured
+            ? 'Tes données sont enregistrées sur cet appareil et synchronisées automatiquement avec ton compte lorsqu’il est connecté. L’export JSON sert de sauvegarde manuelle.'
+            : 'Tout est stocké sur cet appareil. L’export JSON sert de sauvegarde manuelle ou de transfert entre appareils.'}
         </p>
         <p className="text-xs text-mute tabular-nums">
           Dernière sauvegarde : <span className="text-ink">{formatExportDate(settings.lastExport)}</span>

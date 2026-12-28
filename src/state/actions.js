@@ -5,7 +5,11 @@ import { moveInArray, uid } from '../lib/utils.js';
  * que le mutator modifie librement.
  */
 export function createActions(update) {
-  const logOf = (s, date) => (s.logs[date] ??= { done: [], sleep: null });
+  const logOf = (s, date) => {
+    const log = (s.logs[date] ??= { done: [], skipped: [], sleep: null });
+    log.skipped ??= [];
+    return log;
+  };
 
   return {
     // ---- Réglages
@@ -16,8 +20,25 @@ export function createActions(update) {
       update((s) => {
         const log = logOf(s, date);
         const i = log.done.indexOf(id);
-        if (i >= 0) log.done.splice(i, 1);
-        else log.done.push(id);
+        if (i >= 0) {
+          log.done.splice(i, 1);
+        } else {
+          log.done.push(id);
+          const si = log.skipped.indexOf(id);
+          if (si >= 0) log.skipped.splice(si, 1);
+        }
+      }),
+    toggleSkipHabit: (date, id) =>
+      update((s) => {
+        const log = logOf(s, date);
+        const i = log.skipped.indexOf(id);
+        if (i >= 0) {
+          log.skipped.splice(i, 1);
+        } else {
+          log.skipped.push(id);
+          const di = log.done.indexOf(id);
+          if (di >= 0) log.done.splice(di, 1);
+        }
       }),
     setSleep: (date, sleep) =>
       update((s) => {
