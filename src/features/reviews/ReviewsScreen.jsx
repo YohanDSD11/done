@@ -4,6 +4,7 @@ import { useStore } from '../../state/StoreContext.jsx';
 import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import { EmptyState } from '../../components/ui/kit.jsx';
+import { countValidated, lastDays, sleepAverage } from '../../lib/stats.js';
 import ReviewCard from './ReviewCard.jsx';
 import ReviewSheet from './ReviewSheet.jsx';
 
@@ -17,6 +18,27 @@ export default function ReviewsScreen() {
   const nextId = (reviews.find((r) => r.status === 'upcoming' && r.date >= today) ?? reviews.find((r) => r.status === 'upcoming'))?.id;
 
   const save = (id, data) => (id ? actions.updateReview(id, data) : actions.addReview(data));
+
+  const buildSnapshot = () => {
+    const kTotal = state.killlist.reduce((n, c) => n + c.items.length, 0);
+    const kDone = state.killlist.reduce((n, c) => n + c.items.filter((i) => i.done).length, 0);
+    const avg = sleepAverage(state, lastDays(today, 14));
+    return {
+      date: today,
+      floor30d: countValidated(state, today, 30, 'global'),
+      sleepAvg14d: avg ? Math.round(avg) : null,
+      killDone: kDone,
+      killTotal: kTotal,
+    };
+  };
+
+  const handleUpdate = (r, patch) => {
+    if (patch.status === 'done' && !r.snapshot) {
+      actions.updateReview(r.id, { ...patch, snapshot: buildSnapshot() });
+    } else {
+      actions.updateReview(r.id, patch);
+    }
+  };
 
   return (
     <>
@@ -51,7 +73,7 @@ export default function ReviewsScreen() {
               today={today}
               next={r.id === nextId}
               onEdit={() => setTarget(r)}
-              onUpdate={(patch) => actions.updateReview(r.id, patch)}
+              onUpdate={(patch) => handleUpdate(r, patch)}
             />
           ))}
         </div>

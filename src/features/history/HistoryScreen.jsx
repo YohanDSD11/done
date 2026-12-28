@@ -1,26 +1,29 @@
 import { useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import { ProgressBar } from '../../components/ui/kit.jsx';
 import {
   FILTERS,
+  bestStreak,
   countValidated,
   dayFloor,
   dayValue,
   firstLogKey,
+  isNeutralDay,
   lastDays,
   sleepAverage,
   streak,
 } from '../../lib/stats.js';
-import { formatLong, weekdayMon } from '../../lib/dates.js';
+import { addDays, formatDayMonth, formatLong, weekdayMon } from '../../lib/dates.js';
 import { fmtDuration } from '../../lib/time.js';
 import { SLEEP_GOAL_MIN } from '../../lib/sleep.js';
 import Heatmap from './Heatmap.jsx';
 
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 
-function Stat({ label, value, sub }) {
+function Stat({ label, value, sub, note }) {
   return (
     <div className="card p-4">
       <p className="text-xs text-mute">{label}</p>
@@ -28,6 +31,7 @@ function Stat({ label, value, sub }) {
         {value}
         {sub && <span className="text-sm font-normal text-mute"> {sub}</span>}
       </p>
+      {note && <p className="text-[11px] text-mute mt-1 tabular-nums">{note}</p>}
     </div>
   );
 }
@@ -71,18 +75,31 @@ export default function HistoryScreen() {
   const { settings } = state;
   const [filter, setFilter] = useState('global');
   const [range, setRange] = useState(30);
+  const [shift, setShift] = useState(0); // décalage en périodes vers le passé (0 = aujourd'hui)
   const [selected, setSelected] = useState(null);
 
   const filters = settings.trackTreatment ? FILTERS : FILTERS.filter((f) => f.id !== 'treatment');
   const activeFilter = filters.some((f) => f.id === filter) ? filter : 'global';
 
-  const keys = lastDays(today, range);
-  const days = keys.map((key) => ({ key, value: dayValue(state, key, activeFilter) }));
+  const endKey = shift === 0 ? today : addDays(today, -shift * range);
+  const keys = lastDays(endKey, range);
+  const days = keys.map((key) => ({
+    key,
+    value: dayValue(state, key, activeFilter),
+    neutral: isNeutralDay(state, key, activeFilter),
+  }));
   const first = firstLogKey(state);
   const hasData = !!first;
+  const hasAnyNeutral = days.some((d) => d.neutral && first && d.key >= first);
 
   const v7 = countValidated(state, today, 7, activeFilter);
   const v30 = countValidated(state, today, 30, activeFilter);
+  const treatCur = streak(state, today, 'treatment');
+  const treatBest = bestStreak(state, today, 'treatment');
+  const globalCur = streak(state, today, 'global');
+  const globalBest = bestStreak(state, today, 'global');
+  const hygCur = streak(state, today, 'hygiene');
+  const hygBest = bestStreak(state, today, 'hygiene');
 
   const cats = state.killlist;
   const kTotal = cats.reduce((n, c) => n + c.items.length, 0);
@@ -91,7 +108,13 @@ export default function HistoryScreen() {
 
   const sel = selected && days.find((d) => d.key === selected);
   const selFloor = sel ? dayFloor(state, sel.key, activeFilter === 'sleep' ? 'global' : activeFilter) : null;
-  const selSleep = sel ? state.logs[sel.key]?.sleep : null;
+  const selLog = sel ? state.logs[sel.key] : null;
+  const selSleep = selLog?.sleep ?? null;
+  const selBonus = sel
+    ? state.habits
+        .filter((h) => h.block === 'bonus' && (selLog?.done ?? []).includes(h.id))
+        .map((h) => h.label)
+    : [];
 
   return (
     <>
@@ -114,13 +137,45 @@ export default function HistoryScreen() {
       </div>
 
       <section className="card p-4">
-        <div className="flex items-center justify-between mb-3.5">
-          <h2 className="font-medium">{range} derniers jours</h2>
-          <div className="flex gap-1 text-xs">
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <div className="flex items-center gap-1 min-w-0">
+            <button
+              className="icon-btn h-8 w-8"
+              onClick={() => setShift((s) => s + 1)}
+              aria-label="Période précédente"
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <h2 className="font-medium text-sm sm:text-base truncate">
+              {shift === 0
+                ? `${range} derniers jours`
+                : `${formatDayMonth(keys[0])} – ${formatDayMonth(keys[keys.length - 1])}`}
+            </h2>
+            <button
+              className="icon-btn h-8 w-8"
+              onClick={() => setShift((s) => Math.max(0, s - 1))}
+              disabled={shift === 0}
+              aria-label="Période suivante"
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+          <div className="flex items-center gap-1 text-xs shrink-0">
+            {shift > 0 && (
+              <button
+                onClick={() => setShift(0)}
+                className="px-2 h-7 rounded-full border border-amber/40 text-amber mr-1"
+              >
+                Aujourd'hui
+              </button>
+            )}
             {[30, 90].map((r) => (
               <button
                 key={r}
-                onClick={() => setRange(r)}
+                onClick={() => {
+                  setRange(r);
+                  setShift(0);
+                }}
                 className={`px-2.5 h-7 rounded-full transition-colors duration-150 ${range === r ? 'bg-raised text-ink' : 'text-mute'}`}
               >
                 {r} j
@@ -145,9 +200,12 @@ export default function HistoryScreen() {
           onSelect={(k) => setSelected(k === selected ? null : k)}
         />
 
-        <div className="flex items-center justify-between mt-3.5 text-[11px] text-mute">
-          <span>{hasData ? 'Touche un jour pour le détail' : 'Les jours se colorent dès que tu coches une habitude'}</span>
-          <span className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mt-3.5 text-[11px] text-mute">
+          <span>
+            {hasData ? 'Touche un jour pour le détail' : 'Les jours se colorent dès que tu coches une habitude'}
+            {hasAnyNeutral && ' · point ambre = non prévu'}
+          </span>
+          <span className="flex items-center gap-1.5 ml-auto">
             moins
             {[0, 0.34, 0.67, 1].map((v) => (
               <span key={v} className="h-2.5 w-2.5 rounded-[3px]" style={{ background: `color-mix(in srgb, #2F5D4B ${v * 100}%, #23262C)` }} />
@@ -168,6 +226,9 @@ export default function HistoryScreen() {
                     : 'Aucune habitude'}
                 {selSleep ? ` · nuit ${selSleep.label || fmtDuration(selSleep.minutes)}` : ''}
               </p>
+              {selBonus.length > 0 && (
+                <p className="text-xs text-moss-soft mt-0.5 truncate">Bonus : {selBonus.join(', ')}</p>
+              )}
             </div>
             <button
               className="btn btn-sm shrink-0"
@@ -186,11 +247,26 @@ export default function HistoryScreen() {
         <Stat label="Jours validés · 7 j" value={v7} sub="/ 7" />
         <Stat label="Jours validés · 30 j" value={v30} sub="/ 30" />
         {settings.trackTreatment ? (
-          <Stat label="Série traitement" value={streak(state, today, 'treatment')} sub="j" />
+          <Stat
+            label="Série traitement"
+            value={treatCur}
+            sub="j"
+            note={treatBest > 0 ? `Record : ${treatBest} j` : null}
+          />
         ) : (
-          <Stat label="Série globale" value={streak(state, today, 'global')} sub="j" />
+          <Stat
+            label="Série globale"
+            value={globalCur}
+            sub="j"
+            note={globalBest > 0 ? `Record : ${globalBest} j` : null}
+          />
         )}
-        <Stat label="Série hygiène" value={streak(state, today, 'hygiene')} sub="j" />
+        <Stat
+          label="Série hygiène"
+          value={hygCur}
+          sub="j"
+          note={hygBest > 0 ? `Record : ${hygBest} j` : null}
+        />
       </div>
       <p className="text-xs text-mute mt-2 px-1">
         « Validé » = 100 % du filtre « {activeFilter === 'sleep' ? 'Sommeil 7h30+' : filters.find((f) => f.id === activeFilter).label} » ce jour-là. Les séries comptent des jours consécutifs.

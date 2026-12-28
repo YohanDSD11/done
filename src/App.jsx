@@ -1,6 +1,7 @@
 import { StoreProvider } from './state/StoreContext.jsx';
 import { SyncProvider } from './sync/SyncContext.jsx';
 import { NavProvider, useNav } from './state/NavContext.jsx';
+import { UpdateManager } from './components/UpdateManager.jsx';
 import Shell from './components/layout/Shell.jsx';
 import TodayScreen from './features/today/TodayScreen.jsx';
 import KillListScreen from './features/killlist/KillListScreen.jsx';
@@ -27,13 +28,15 @@ function Screen() {
 export default function App() {
   return (
     <StoreProvider>
-      <SyncProvider>
-        <NavProvider>
-          <Shell>
-            <Screen />
-          </Shell>
-        </NavProvider>
-      </SyncProvider>
+      <UpdateManager>
+        <SyncProvider>
+          <NavProvider>
+            <Shell>
+              <Screen />
+            </Shell>
+          </NavProvider>
+        </SyncProvider>
+      </UpdateManager>
     </StoreProvider>
   );
 }

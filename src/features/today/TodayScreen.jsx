@@ -1,13 +1,13 @@
 import { Fragment, useState } from 'react';
-import { Check, Dumbbell, Pencil, Sunrise, Sunset } from 'lucide-react';
+import { Check, Dumbbell, Moon, NotebookPen, Pencil, Sunrise, Sunset } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import DayNav from '../../components/ui/DayNav.jsx';
 import { AddButton, EmptyState } from '../../components/ui/kit.jsx';
-import { addDays, formatDayMonth, formatLong, formatYear } from '../../lib/dates.js';
-import { fmtClock } from '../../lib/time.js';
-import { sleepPlan } from '../../lib/sleep.js';
+import { addDays, countdownLabel, diffDays, formatDayMonth, formatLong, formatYear } from '../../lib/dates.js';
+import { fmtClock, fmtDuration } from '../../lib/time.js';
+import { SLEEP_GOAL_MIN, sleepPlan } from '../../lib/sleep.js';
 import { dayFloor, floorHabits, habitNeutralReason, isHabitHidden, isReducedActive } from '../../lib/stats.js';
 import HabitRow from './HabitRow.jsx';
 import HabitSheet from './HabitSheet.jsx';
@@ -34,7 +34,19 @@ export default function TodayScreen() {
   const sleepTarget = sleepPlan(settings.wakeTime, settings.targetCycles, settings.latencyMin);
 
   const go = (delta) => setDate(delta === 0 ? today : addDays(date, delta));
-  const saveHabit = (id, data) => (id ? actions.updateHabit(id, data) : actions.addHabit(data));
+  const saveHabit = (id, data, partnerId) => actions.saveHabitWithLink(id, data, partnerId);
+
+  const dueReview =
+    date === today
+      ? [...state.reviews]
+          .filter((r) => r.status === 'upcoming' && r.date)
+          .sort((a, b) => a.date.localeCompare(b.date))
+          .find((r) => {
+            const d = diffDays(r.date, today);
+            return d >= 0 && d <= 2;
+          })
+      : null;
+  const loggedSleep = log?.sleep ?? null;
 
   return (
     <>
@@ -87,6 +99,21 @@ export default function TodayScreen() {
       )}
 
       <DayNav date={date} today={today} onChange={go} prevLabel="Jour précédent" nextLabel="Jour suivant" />
+
+      {dueReview && (
+        <button
+          onClick={() => setTab('reviews')}
+          className="mt-4 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-xl border border-amber/40 bg-amber/[0.06] text-left hover:bg-amber/10 transition-colors duration-150"
+        >
+          <span className="flex items-center gap-2.5 min-w-0 text-sm">
+            <NotebookPen size={16} className="text-amber shrink-0" />
+            <span className="truncate">
+              Bilan {countdownLabel(dueReview.date, today)} : <span className="font-medium">{dueReview.title}</span>
+            </span>
+          </span>
+          <span className="text-xs text-amber shrink-0">Ouvrir</span>
+        </button>
+      )}
 
       <div className="mt-5 space-y-7">
         {state.habits.length === 0 && !editing && (
@@ -142,12 +169,56 @@ export default function TodayScreen() {
           })}
       </div>
 
+      {!editing && state.habits.length > 0 && date <= today && (
+        <section className="mt-6">
+          {loggedSleep ? (
+            <div className="card px-4 py-3 flex items-center justify-between gap-3">
+              <span className="flex items-center gap-2.5 text-sm">
+                <Moon size={16} className="text-moss-soft shrink-0" />
+                <span>
+                  {date === today ? 'Nuit dernière' : 'Nuit enregistrée'} :{' '}
+                  <span className="font-medium tabular-nums">{loggedSleep.label || fmtDuration(loggedSleep.minutes)}</span>
+                </span>
+              </span>
+              <button className="text-xs text-mute hover:text-ink" onClick={() => setTab('sleep')}>
+                Modifier
+              </button>
+            </div>
+          ) : (
+            <div className="card p-3.5">
+              <div className="flex items-center gap-2 mb-2.5 text-xs text-mute">
+                <Moon size={14} className="text-amber" />
+                <span>{date === today ? 'Nuit dernière (réveil ce matin)' : 'Durée de sommeil de cette nuit'}</span>
+              </div>
+              <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2">
+                <button
+                  className="btn btn-sm whitespace-nowrap"
+                  onClick={() => actions.setSleep(date, { minutes: SLEEP_GOAL_MIN, label: '7h30+' })}
+                >
+                  7h30+ validé
+                </button>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => actions.setSleep(date, { minutes: 360, label: '6h' })}
+                >
+                  6h
+                </button>
+                <button className="btn btn-sm text-mute" onClick={() => setTab('sleep')}>
+                  Autre…
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {nDone < total && date < today && (
-        <p className="text-xs text-mute text-center mt-6">{nDone} sur {total} validées ce jour-là.</p>
+        <p className="text-xs text-mute text-center mt-5">{nDone} sur {total} validées ce jour-là.</p>
       )}
 
       <HabitSheet
         habit={sheetHabit}
+        habits={state.habits}
         trackTreatment={settings.trackTreatment}
         onClose={() => setSheetHabit(null)}
         onSave={saveHabit}

@@ -49,6 +49,7 @@ const floorFor = (state, date, filter) => {
 
 /** Groupe d'habitudes mutuellement liées sur une journée (ex. douche matin / douche soir). */
 export function habitLinkGroup(h) {
+  if (h.linkGroup === 'none') return null;
   if (h.linkGroup) return h.linkGroup;
   if ((h.block === 'morning' || h.block === 'evening') && /\bdouche\b/i.test(h.label)) return 'shower';
   return null;
@@ -60,12 +61,13 @@ export function habitNeutralReason(habit, floor, doneSet, skippedSet) {
     return 'Hors total du jour';
   }
   const group = habitLinkGroup(habit);
-  if (group === 'shower' && !doneSet.has(habit.id)) {
-    const otherDone = floor.find((x) => x.id !== habit.id && habitLinkGroup(x) === 'shower' && doneSet.has(x.id));
+  if (group && !doneSet.has(habit.id)) {
+    const otherDone = floor.find((x) => x.id !== habit.id && habitLinkGroup(x) === group && doneSet.has(x.id));
     if (otherDone) {
-      if (otherDone.block === 'morning') return 'Déjà prise ce matin';
-      if (otherDone.block === 'evening') return 'Déjà prise ce soir';
-      return 'Déjà prise';
+      const doneWord = group === 'shower' ? 'prise' : 'fait';
+      if (otherDone.block === 'morning') return `Déjà ${doneWord} ce matin`;
+      if (otherDone.block === 'evening') return `Déjà ${doneWord} ce soir`;
+      return `Déjà ${doneWord}`;
     }
   }
   return null;
@@ -127,7 +129,7 @@ export function dayValue(state, key, filter) {
 
 export const firstLogKey = (state) => Object.keys(state.logs).sort()[0] ?? null;
 
-function isNeutralDay(state, key, filter) {
+export function isNeutralDay(state, key, filter) {
   if (filter === 'sleep') return false;
   const { total, skipped } = dayFloor(state, key, filter);
   return total === 0 && skipped > 0;
@@ -159,6 +161,24 @@ export function streak(state, today, filter) {
     key = addDays(key, -1);
   }
   return n;
+}
+
+/** Meilleure série enregistrée sur tout l'historique pour ce filtre. */
+export function bestStreak(state, today, filter) {
+  const first = firstLogKey(state);
+  if (!first) return 0;
+  let best = 0;
+  let cur = 0;
+  for (let key = first; key <= today; key = addDays(key, 1)) {
+    if (isNeutralDay(state, key, filter)) continue;
+    if (dayValue(state, key, filter) === 1) {
+      cur++;
+      if (cur > best) best = cur;
+    } else {
+      cur = 0;
+    }
+  }
+  return best;
 }
 
 export function lastDays(today, n) {

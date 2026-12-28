@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, ChevronDown, Pencil } from 'lucide-react';
 import { AutoTextarea } from '../../components/ui/kit.jsx';
 import { countdownLabel, formatShort } from '../../lib/dates.js';
+import { fmtDuration } from '../../lib/time.js';
 
 const FIELDS = [
   { key: 'highlights', label: 'Faits marquants', placeholder: 'Ce qui s’est passé de notable…' },
@@ -12,6 +13,7 @@ const FIELDS = [
 export default function ReviewCard({ review, today, next, onEdit, onUpdate }) {
   const [open, setOpen] = useState(next);
   const done = review.status === 'done';
+  const snap = review.snapshot;
 
   return (
     <article className={`card overflow-hidden transition-colors duration-200 ${next && !done ? 'border-amber/40' : ''}`}>
@@ -49,6 +51,31 @@ export default function ReviewCard({ review, today, next, onEdit, onUpdate }) {
 
       {open && (
         <div className="px-4 pb-4 pt-1 space-y-3.5 border-t border-line animate-fade">
+          {snap && (
+            <div className="pt-3">
+              <p className="text-[11px] text-mute mb-1.5">
+                Repères au {snap.date ? formatShort(snap.date) : 'moment du bilan'}
+              </p>
+              <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
+                <div className="rounded-xl bg-canvas border border-line px-2 py-2">
+                  <p className="text-[10.5px] text-mute">Plancher 30 j</p>
+                  <p className="text-sm font-medium mt-0.5">{snap.floor30d ?? 0}/30</p>
+                </div>
+                <div className="rounded-xl bg-canvas border border-line px-2 py-2">
+                  <p className="text-[10.5px] text-mute">Sommeil moy.</p>
+                  <p className="text-sm font-medium mt-0.5">
+                    {snap.sleepAvg14d ? fmtDuration(snap.sleepAvg14d) : '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-canvas border border-line px-2 py-2">
+                  <p className="text-[10.5px] text-mute">Kill-List</p>
+                  <p className="text-sm font-medium mt-0.5">
+                    {snap.killTotal ? `${snap.killDone ?? 0}/${snap.killTotal}` : '—'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
           {FIELDS.map((f) => (
             <label key={f.key} className="block pt-3">
               <span className="label">{f.label}</span>

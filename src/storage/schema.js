@@ -56,6 +56,7 @@ function normHabit(h) {
     label: h.label,
     hint: str(h.hint),
     tag: h.tag === 'treatment' || h.tag === 'hygiene' ? h.tag : null,
+    linkGroup: str(h.linkGroup),
     pauseable: Boolean(h.pauseable ?? h.sport),
     secondDose: !!h.secondDose,
     screens: !!h.screens,
@@ -67,7 +68,13 @@ function normTracker(t) {
   const start = num(t.start);
   const target = num(t.target);
   if (start === null || target === null) return null;
-  return { start, target, current: num(t.current) ?? start, unit: str(t.unit) };
+  return {
+    start,
+    target,
+    current: num(t.current) ?? start,
+    unit: str(t.unit),
+    updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : null,
+  };
 }
 
 function normItem(i) {
@@ -78,6 +85,17 @@ function normItem(i) {
 function normCategory(c) {
   if (!isObj(c) || !c.id || typeof c.name !== 'string') return null;
   return { id: String(c.id), name: c.name, items: arr(c.items).map(normItem).filter(Boolean) };
+}
+
+function normSnapshot(snap) {
+  if (!isObj(snap)) return null;
+  return {
+    date: KEY.test(snap.date) ? snap.date : '',
+    floor30d: num(snap.floor30d),
+    sleepAvg14d: num(snap.sleepAvg14d),
+    killDone: num(snap.killDone),
+    killTotal: num(snap.killTotal),
+  };
 }
 
 function normReview(r) {
@@ -91,6 +109,7 @@ function normReview(r) {
     highlights: str(r.highlights),
     blockers: str(r.blockers),
     adjustment: str(r.adjustment),
+    snapshot: normSnapshot(r.snapshot),
   };
 }
 

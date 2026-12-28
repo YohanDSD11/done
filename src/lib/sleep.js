@@ -17,3 +17,9 @@ export function sleepPlan(wakeTime, cycles, latencyMin) {
   const bed = wrap(onset - latencyMin);
   return { cycles, dur, onset, bed };
 }
+
+/** Durée en minutes entre une heure de coucher ("23:30") et une heure de réveil ("06:45"). */
+export function sleepDurationBetween(bedTime, wakeTime) {
+  const diff = wrap(parseHM(wakeTime) - parseHM(bedTime));
+  return diff === 0 ? 1440 : diff;
+}

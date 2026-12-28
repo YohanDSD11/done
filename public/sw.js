@@ -1,5 +1,5 @@
 /* Service worker minimal : l'app fonctionne hors-ligne après la première visite. */
-const CACHE = 'done-v3';
+const CACHE = 'done-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -15,9 +15,16 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Toujours vérifier la version en ligne sans cache SW
+  if (url.pathname.endsWith('/version.json')) return;
 
   // Pages : réseau d'abord (nouvelle version dès que possible), cache en secours.
   if (req.mode === 'navigate') {

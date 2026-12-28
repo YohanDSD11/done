@@ -18,7 +18,7 @@ export const fmtDuration = (m) => `${Math.floor(m / 60)}h${pad(Math.round(m % 60
 
 export const hmToLabel = (hm) => fmtClock(parseHM(hm));
 
-/** Format franÃ§ais : 1 234 / -5 000 / 72,5 */
+/** Format français : 1 234 / -5 000 / 72,5 */
 export const fmtNum = (n) =>
   Number(n).toLocaleString('fr-FR', { maximumFractionDigits: 2 }).replace(/\u202f|\u00a0/g, '\u00a0');
 

@@ -1,4 +1,5 @@
 import { moveInArray, uid } from '../lib/utils.js';
+import { habitLinkGroup } from '../lib/stats.js';
 
 /**
  * Toutes les mutations de données. `update(mutator)` fournit une copie profonde de l'état
@@ -51,12 +52,43 @@ export function createActions(update) {
             id: uid('h'),
             hint: '',
             tag: null,
+            linkGroup: '',
             pauseable: false,
             secondDose: false,
             screens: false,
             ...habit,
           }),
       ),
+    saveHabitWithLink: (id, data, partnerId) =>
+      update((s) => {
+        let h = id ? s.habits.find((x) => x.id === id) : null;
+        if (h) {
+          Object.assign(h, data);
+        } else {
+          h = {
+            id: uid('h'),
+            hint: '',
+            tag: null,
+            linkGroup: '',
+            pauseable: false,
+            secondDose: false,
+            screens: false,
+            ...data,
+          };
+          s.habits.push(h);
+        }
+        if (partnerId === undefined) return;
+        if (!partnerId) {
+          const prev = habitLinkGroup(h);
+          h.linkGroup = prev === 'shower' ? 'none' : '';
+          return;
+        }
+        const partner = s.habits.find((x) => x.id === partnerId);
+        if (!partner) return;
+        const group = habitLinkGroup(partner) || habitLinkGroup(h) || uid('grp');
+        h.linkGroup = group;
+        partner.linkGroup = group;
+      }),
     updateHabit: (id, patch) =>
       update((s) => {
         const h = s.habits.find((x) => x.id === id);
@@ -131,7 +163,11 @@ export function createActions(update) {
       update((s) => {
         for (const c of s.killlist) {
           const it = c.items.find((x) => x.id === itemId);
-          if (it?.tracker) return void (it.tracker.current = value);
+          if (it?.tracker) {
+            it.tracker.current = value;
+            it.tracker.updatedAt = new Date().toISOString();
+            return;
+          }
         }
       }),
 

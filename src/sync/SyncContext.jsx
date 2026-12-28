@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase, isCloudConfigured } from './supabaseClient.js';
 import { useStore } from '../state/StoreContext.jsx';
 import { hasContent, normalizeState } from '../storage/schema.js';
+import { mergeStates } from './mergeState.js';
 import Sheet from '../components/ui/Sheet.jsx';
 import { Field } from '../components/ui/kit.jsx';
 import { summarize } from '../features/settings/dataTransfer.js';
@@ -176,7 +177,11 @@ export function SyncProvider({ children }) {
     setConflict(null);
     try {
       if (choice === 'remote') pull(remote);
-      else await push(stateRef.current);
+      else if (choice === 'merge') {
+        const merged = mergeStates(stateRef.current, remote);
+        replaceAll(merged, { fromCloud: true });
+        await push(merged);
+      } else await push(stateRef.current);
       setLastSync(new Date());
     } catch (e) {
       setStatus('error');
@@ -226,6 +231,7 @@ export function SyncProvider({ children }) {
       signUp,
       signOut,
       sendReset,
+      updatePassword,
       syncNow: reconcile,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -262,7 +268,10 @@ export function SyncProvider({ children }) {
               </div>
             </div>
             <div className="grid gap-2 pt-1">
-              <button className="btn btn-primary" onClick={() => resolveConflict('remote')}>
+              <button className="btn btn-primary" onClick={() => resolveConflict('merge')}>
+                Fusionner (recommandé)
+              </button>
+              <button className="btn" onClick={() => resolveConflict('remote')}>
                 Garder le compte
               </button>
               <button className="btn" onClick={() => resolveConflict('local')}>

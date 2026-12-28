@@ -1,16 +1,24 @@
 import { useState } from 'react';
-import { Check, Pencil } from 'lucide-react';
+import { Check, ChevronDown, Pencil } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
-import { AddButton, EditControls, EmptyState, ProgressBar } from '../../components/ui/kit.jsx';
+import { AddButton, EditControls, EmptyState, ProgressBar, Segmented } from '../../components/ui/kit.jsx';
 import { useNav } from '../../state/NavContext.jsx';
 import ItemRow from './ItemRow.jsx';
 import { CategorySheet, ItemSheet } from './Sheets.jsx';
+
+const FILTERS = [
+  { value: 'all', label: 'Toutes' },
+  { value: 'todo', label: 'À faire' },
+  { value: 'done', label: 'Faites' },
+];
 
 export default function KillListScreen() {
   const { state, actions } = useStore();
   const { setTab } = useNav();
   const [editing, setEditing] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [collapsed, setCollapsed] = useState({});
   const [itemTarget, setItemTarget] = useState(null);
   const [catTarget, setCatTarget] = useState(null);
 
@@ -21,6 +29,7 @@ export default function KillListScreen() {
   const saveItem = (catId, itemId, data) =>
     itemId ? actions.updateItem(itemId, data) : actions.addItem(catId, data);
   const saveCat = (id, name) => (id ? actions.renameCategory(id, name) : actions.addCategory(name));
+  const toggleCollapse = (id) => setCollapsed((c) => ({ ...c, [id]: !c[id] }));
 
   return (
     <>
@@ -37,7 +46,7 @@ export default function KillListScreen() {
         }
       />
 
-      <div className="card p-4 mb-6">
+      <div className="card p-4 mb-4">
         <p className="text-sm text-mute leading-relaxed">
           Règle binaire : à l'échéance fixée, la case est cochée ou elle ne l'est pas.
         </p>
@@ -51,6 +60,12 @@ export default function KillListScreen() {
           </div>
         )}
       </div>
+
+      {total > 0 && !editing && (
+        <div className="mb-5">
+          <Segmented value={filter} onChange={setFilter} options={FILTERS} />
+        </div>
+      )}
 
       {cats.length === 0 && !editing && (
         <EmptyState
@@ -69,13 +84,32 @@ export default function KillListScreen() {
       <div className="space-y-5">
         {cats.map((cat, ci) => {
           const cDone = cat.items.filter((i) => i.done).length;
+          const visibleItems = editing
+            ? cat.items
+            : cat.items.filter((i) => (filter === 'todo' ? !i.done : filter === 'done' ? i.done : true));
+          if (!editing && filter !== 'all' && visibleItems.length === 0) return null;
+          const isCollapsed = !editing && !!collapsed[cat.id];
+
           return (
             <section key={cat.id} className="card overflow-hidden">
               <div className="flex items-center gap-2 px-4 h-12 border-b border-line">
-                <h2 className="font-medium truncate min-w-0">{cat.name}</h2>
-                <span className="text-xs text-mute tabular-nums ml-1">
-                  {cDone}/{cat.items.length}
-                </span>
+                <button
+                  type="button"
+                  onClick={() => !editing && toggleCollapse(cat.id)}
+                  aria-expanded={!isCollapsed}
+                  className={`flex items-center gap-2 min-w-0 flex-1 text-left ${editing ? 'cursor-default' : ''}`}
+                >
+                  {!editing && (
+                    <ChevronDown
+                      size={16}
+                      className={`shrink-0 text-mute transition-transform duration-200 ${isCollapsed ? '-rotate-90' : ''}`}
+                    />
+                  )}
+                  <h2 className="font-medium truncate min-w-0">{cat.name}</h2>
+                  <span className="text-xs text-mute tabular-nums shrink-0">
+                    {cDone}/{cat.items.length}
+                  </span>
+                </button>
                 {editing && (
                   <div className="ml-auto -mr-2">
                     <EditControls
@@ -88,26 +122,30 @@ export default function KillListScreen() {
                   </div>
                 )}
               </div>
-              <div className="divide-y divide-line">
-                {cat.items.map((item, ii) => (
-                  <ItemRow
-                    key={item.id}
-                    item={item}
-                    editing={editing}
-                    actions={actions}
-                    onEdit={() => setItemTarget({ catId: cat.id, item })}
-                    canUp={ii > 0}
-                    canDown={ii < cat.items.length - 1}
-                  />
-                ))}
-                {cat.items.length === 0 && !editing && (
-                  <p className="px-4 py-4 text-sm text-mute">Aucune case dans cette catégorie.</p>
-                )}
-              </div>
-              {editing && (
-                <div className="p-3 border-t border-line">
-                  <AddButton onClick={() => setItemTarget({ catId: cat.id })}>Ajouter une case</AddButton>
-                </div>
+              {!isCollapsed && (
+                <>
+                  <div className="divide-y divide-line">
+                    {visibleItems.map((item, ii) => (
+                      <ItemRow
+                        key={item.id}
+                        item={item}
+                        editing={editing}
+                        actions={actions}
+                        onEdit={() => setItemTarget({ catId: cat.id, item })}
+                        canUp={ii > 0}
+                        canDown={ii < visibleItems.length - 1}
+                      />
+                    ))}
+                    {cat.items.length === 0 && !editing && (
+                      <p className="px-4 py-4 text-sm text-mute">Aucune case dans cette catégorie.</p>
+                    )}
+                  </div>
+                  {editing && (
+                    <div className="p-3 border-t border-line">
+                      <AddButton onClick={() => setItemTarget({ catId: cat.id })}>Ajouter une case</AddButton>
+                    </div>
+                  )}
+                </>
               )}
             </section>
           );

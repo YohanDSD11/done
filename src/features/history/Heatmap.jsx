@@ -7,17 +7,20 @@ export default function Heatmap({ days, today, firstKey, offset, selected, onSel
       {Array.from({ length: offset }, (_, i) => (
         <span key={`pad-${i}`} />
       ))}
-      {days.map(({ key, value }) => {
+      {days.map(({ key, value, neutral }) => {
         const beforeStart = !firstKey || key < firstKey;
         const isToday = key === today;
         const isSel = key === selected;
         const day = Number(key.slice(8));
+        const showNeutral = neutral && !beforeStart;
         return (
           <button
             key={key}
             onClick={() => onSelect(key)}
-            aria-label={`${key} : ${value === null ? 'sans donnée' : Math.round(value * 100) + ' %'}`}
-            className={`aspect-square rounded-md text-[10px] tabular-nums flex items-center justify-center transition-all duration-150 ${
+            aria-label={`${key} : ${
+              showNeutral ? 'non prévu' : value === null ? 'sans donnée' : Math.round(value * 100) + ' %'
+            }`}
+            className={`relative aspect-square rounded-md text-[10px] tabular-nums flex items-center justify-center transition-all duration-150 ${
               isSel ? 'ring-2 ring-ink/80' : isToday ? 'ring-1 ring-amber' : ''
             } ${value !== null && value > 0.5 ? 'text-ink/80' : 'text-mute/60'}`}
             style={{
@@ -27,6 +30,9 @@ export default function Heatmap({ days, today, firstKey, offset, selected, onSel
             }}
           >
             {day}
+            {showNeutral && (
+              <span className="absolute bottom-1 h-1 w-1 rounded-full bg-amber/70" aria-hidden="true" />
+            )}
           </button>
         );
       })}

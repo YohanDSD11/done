@@ -5,7 +5,9 @@ import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import Sheet, { ConfirmSheet } from '../../components/ui/Sheet.jsx';
 import { Field, Segmented, Switch } from '../../components/ui/kit.jsx';
-import { formatShort } from '../../lib/dates.js';
+import { diffDays, formatShort } from '../../lib/dates.js';
+import { APP_VERSION } from '../../lib/changelog.js';
+import { useChangelog } from '../../components/UpdateManager.jsx';
 import { storage } from '../../storage/index.js';
 import { useSync } from '../../sync/SyncContext.jsx';
 import AccountSection from './AccountSection.jsx';
@@ -94,6 +96,7 @@ export default function SettingsScreen() {
   const { state, actions, replaceAll, resetAll } = useStore();
   const { today } = useNav();
   const sync = useSync();
+  const { openChangelog } = useChangelog();
   const { settings } = state;
   const fileRef = useRef(null);
   const [pending, setPending] = useState(null); // état importé en attente de confirmation
@@ -148,6 +151,9 @@ export default function SettingsScreen() {
   };
 
   const canShareFiles = typeof navigator.canShare === 'function';
+  const daysSinceExport = settings.lastExport ? diffDays(today, settings.lastExport.slice(0, 10)) : null;
+  const exportStale =
+    !sync.session && (daysSinceExport === null ? Object.keys(state.logs).length > 0 : daysSinceExport >= 30);
 
   return (
     <>
@@ -236,6 +242,7 @@ export default function SettingsScreen() {
         </p>
         <p className="text-xs text-mute tabular-nums">
           Dernière sauvegarde : <span className="text-ink">{formatExportDate(settings.lastExport)}</span>
+          {exportStale && <span className="text-amber"> · pense à exporter de temps en temps</span>}
         </p>
 
         <div className="grid grid-cols-2 gap-2">
@@ -288,7 +295,10 @@ export default function SettingsScreen() {
       )}
 
       <p className="text-center text-xs text-mute pb-2">
-        Done<span className="text-amber">.</span> · v1.0 · stockage {storage.name}
+        Done<span className="text-amber">.</span> · v{APP_VERSION} · stockage {storage.name} ·{' '}
+        <button type="button" onClick={openChangelog} className="underline underline-offset-2 hover:text-ink">
+          Nouveautés
+        </button>
       </p>
 
       <Sheet open={paste} onClose={() => setPaste(false)} title="Coller une sauvegarde">

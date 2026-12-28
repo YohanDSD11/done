@@ -2,32 +2,38 @@ import { useEffect, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import Sheet, { ConfirmSheet } from '../../components/ui/Sheet.jsx';
 import { Field, Segmented, Switch } from '../../components/ui/kit.jsx';
+import { habitLinkGroup } from '../../lib/stats.js';
 
 const BLOCKS = [
   { value: 'morning', label: 'Matin' },
   { value: 'evening', label: 'Soir' },
   { value: 'bonus', label: 'Bonus' },
 ];
+const BLOCK_NAME = { morning: 'Matin', evening: 'Soir', bonus: 'Bonus' };
 
 /** `habit` = habitude existante, ou { block } pour une nouvelle. */
-export default function HabitSheet({ habit, trackTreatment, onClose, onSave, onDelete }) {
+export default function HabitSheet({ habit, habits = [], trackTreatment, onClose, onSave, onDelete }) {
   const isNew = habit && !habit.id;
   const [form, setForm] = useState(null);
+  const [partnerId, setPartnerId] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
-    if (habit) {
-      setForm({
-        label: '',
-        hint: '',
-        tag: null,
-        pauseable: false,
-        secondDose: false,
-        screens: false,
-        ...habit,
-      });
-    }
-  }, [habit]);
+    if (!habit) return;
+    setForm({
+      label: '',
+      hint: '',
+      tag: null,
+      linkGroup: '',
+      pauseable: false,
+      secondDose: false,
+      screens: false,
+      ...habit,
+    });
+    const group = habitLinkGroup(habit);
+    const partner = group ? habits.find((x) => x.id !== habit.id && habitLinkGroup(x) === group) : null;
+    setPartnerId(partner?.id ?? '');
+  }, [habit, habits]);
 
   if (!habit || !form) return null;
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
@@ -40,10 +46,16 @@ export default function HabitSheet({ habit, trackTreatment, onClose, onSave, onD
     { value: 'hygiene', label: 'Hygiène' },
   ];
 
+  // Habitudes éligibles pour être liées (autre bloc du plancher)
+  const linkCandidates =
+    form.block === 'bonus'
+      ? []
+      : habits.filter((x) => x.id !== habit.id && x.block !== 'bonus' && x.block !== form.block);
+
   const save = () => {
     if (!canSave) return;
     const { id, sport: _legacySport, ...rest } = form;
-    onSave(id, { ...rest, label: form.label.trim(), hint: form.hint.trim() });
+    onSave(id, { ...rest, label: form.label.trim(), hint: form.hint.trim() }, linkCandidates.length ? partnerId : undefined);
     onClose();
   };
 
@@ -76,6 +88,22 @@ export default function HabitSheet({ habit, trackTreatment, onClose, onSave, onD
           <span className="label">Catégorie pour l'historique</span>
           <Segmented value={form.tag} onChange={(tag) => set({ tag })} options={tags} />
         </div>
+        {linkCandidates.length > 0 && (
+          <Field label="Liée à une autre habitude (1 seule / jour)">
+            <select
+              className="input"
+              value={partnerId}
+              onChange={(e) => setPartnerId(e.target.value)}
+            >
+              <option value="">Aucune</option>
+              {linkCandidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label} ({BLOCK_NAME[c.block]})
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         <div className="space-y-2 pt-1">
           {form.tag === 'treatment' && (
             <Switch

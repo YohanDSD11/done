@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Cloud, CloudOff, LogOut, RefreshCw } from 'lucide-react';
+import { Cloud, CloudOff, KeyRound, LogOut, RefreshCw } from 'lucide-react';
 import { useSync } from '../../sync/SyncContext.jsx';
-import { Segmented } from '../../components/ui/kit.jsx';
+import Sheet from '../../components/ui/Sheet.jsx';
+import { Field, Segmented } from '../../components/ui/kit.jsx';
 
 const timeLabel = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -12,6 +13,12 @@ export default function AccountSection() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null); // { kind, text }
+
+  const [pwSheet, setPwSheet] = useState(false);
+  const [newPw, setNewPw] = useState('');
+  const [pwConfirm, setPwConfirm] = useState('');
+  const [pwErr, setPwErr] = useState(null);
+  const [pwBusy, setPwBusy] = useState(false);
 
   if (!sync.configured) {
     return (
@@ -30,6 +37,22 @@ export default function AccountSection() {
   if (!sync.ready) return <p className="text-sm text-mute">Chargement…</p>;
 
   if (sync.session) {
+    const saveNewPassword = async (e) => {
+      e.preventDefault();
+      if (newPw !== pwConfirm) return setPwErr('Les deux mots de passe ne correspondent pas.');
+      setPwBusy(true);
+      setPwErr(null);
+      const r = await sync.updatePassword(newPw);
+      setPwBusy(false);
+      if (r.error) setPwErr(r.error);
+      else {
+        setPwSheet(false);
+        setNewPw('');
+        setPwConfirm('');
+        setMsg({ kind: 'ok', text: 'Mot de passe mis à jour.' });
+      }
+    };
+
     return (
       <>
         <div className="flex items-start gap-3">
@@ -47,6 +70,7 @@ export default function AccountSection() {
         <p className="text-xs text-mute leading-relaxed">
           Tes données se synchronisent automatiquement entre tes appareils connectés au même compte.
         </p>
+        {msg && <p className={`text-xs ${msg.kind === 'ok' ? 'text-moss-soft' : 'text-danger'}`}>{msg.text}</p>}
         <div className="grid grid-cols-2 gap-2">
           <button className="btn" onClick={sync.syncNow} disabled={sync.status === 'syncing'}>
             <RefreshCw size={16} className={sync.status === 'syncing' ? 'animate-spin' : ''} /> Synchroniser
@@ -55,6 +79,49 @@ export default function AccountSection() {
             <LogOut size={16} /> Déconnexion
           </button>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            setPwErr(null);
+            setNewPw('');
+            setPwConfirm('');
+            setPwSheet(true);
+          }}
+          className="inline-flex items-center gap-1.5 text-xs text-mute hover:text-ink"
+        >
+          <KeyRound size={13} /> Changer le mot de passe
+        </button>
+
+        <Sheet open={pwSheet} onClose={() => setPwSheet(false)} title="Changer le mot de passe">
+          <form onSubmit={saveNewPassword} className="space-y-3">
+            <Field label="Nouveau mot de passe (6 caractères min.)">
+              <input
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={newPw}
+                onChange={(e) => setNewPw(e.target.value)}
+                minLength={6}
+                required
+              />
+            </Field>
+            <Field label="Confirmer le mot de passe">
+              <input
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                value={pwConfirm}
+                onChange={(e) => setPwConfirm(e.target.value)}
+                minLength={6}
+                required
+              />
+            </Field>
+            {pwErr && <p className="text-sm text-danger">{pwErr}</p>}
+            <button className="btn btn-primary w-full" disabled={pwBusy || newPw.length < 6}>
+              {pwBusy ? '…' : 'Enregistrer'}
+            </button>
+          </form>
+        </Sheet>
       </>
     );
   }
