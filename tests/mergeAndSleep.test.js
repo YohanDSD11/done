@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeState } from '../src/storage/schema.js';
-import { sleepDurationBetween, sleepPlan } from '../src/lib/sleep.js';
+import {
+  avgClockMinutes,
+  buildSleepFromBedtime,
+  buildSleepFromDuration,
+  effectiveBedPlan,
+  sleepDurationBetween,
+  sleepPlan,
+  suggestedWakeForNight,
+} from '../src/lib/sleep.js';
+import { createEmptyState } from '../src/storage/schema.js';
+import { createActions } from '../src/state/actions.js';
 import { mergeStates } from '../src/sync/mergeState.js';
 
 describe('normalizeState (rétrocompatibilité)', () => {
@@ -56,7 +66,7 @@ describe('mergeStates (résolution de conflits)', () => {
     expect(merged.logs['2026-12-27'].done).toEqual(['h1']);
     expect(merged.logs['2026-12-28'].done).toEqual(['h1', 'h2']);
     expect(merged.logs['2026-12-28'].skipped).toEqual(['h3']);
-    expect(merged.logs['2026-12-28'].sleep).toEqual({ minutes: 450, label: '7h30+' });
+    expect(merged.logs['2026-12-28'].sleep).toMatchObject({ minutes: 450, label: '7h30+' });
     expect(merged.logs['2026-12-29'].done).toEqual(['h1']);
     expect(merged.reviews[0].highlights).toBe('Note PC');
     expect(merged.reviews[0].blockers).toBe('Note iPhone');
@@ -72,5 +82,41 @@ describe('sleep.js', () => {
 
     expect(sleepDurationBetween('23:30', '06:45')).toBe(435);
     expect(sleepDurationBetween('01:15', '07:30')).toBe(375);
+  });
+
+  it('calcule coucher et endormissement depuis réveil + durée et inversement', () => {
+    const d = buildSleepFromDuration({ minutes: 450, label: '7h30+', wakeTime: '08:00', latencyMin: 15 });
+    expect(d.onsetTime).toBe('00:30');
+    expect(d.bedTime).toBe('00:15');
+
+    const b = buildSleepFromBedtime({ bedTime: '23:30', wakeTime: '07:15', latencyMin: 15 });
+    expect(b.onsetTime).toBe('23:45');
+    expect(b.minutes).toBe(450);
+  });
+
+  it('isole les cibles par soir et pré-remplit le réveil de la nuit suivante', () => {
+    let st = createEmptyState();
+    const act = createActions((fn) => {
+      st = structuredClone(st);
+      fn(st);
+    });
+    act.setBedPlan('2026-12-29', { wakeTime: '08:00', cycles: 5, latencyMin: 15 });
+    act.setBedPlan('2026-12-30', { wakeTime: '07:00', cycles: 6, latencyMin: 15 });
+
+    const p29 = effectiveBedPlan(st, '2026-12-29');
+    const p30 = effectiveBedPlan(st, '2026-12-30');
+    const p28 = effectiveBedPlan(st, '2026-12-28');
+    expect(p29.wakeTime).toBe('08:00');
+    expect(p30.wakeTime).toBe('07:00');
+    expect(p30.cycles).toBe(6);
+    expect(p28.wakeTime).toBe('06:45'); // défaut inchangé
+
+    expect(suggestedWakeForNight(st, '2026-12-30').wakeTime).toBe('08:00');
+    expect(suggestedWakeForNight(st, '2026-12-31').wakeTime).toBe('07:00');
+  });
+
+  it('calcule correctement la moyenne circulaire autour de minuit', () => {
+    expect(avgClockMinutes(['23:30', '00:30'])).toBe(0);
+    expect(avgClockMinutes(['07:00', '08:00'])).toBe(7 * 60 + 30);
   });
 });

@@ -6,11 +6,18 @@ import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import DayNav from '../../components/ui/DayNav.jsx';
 import { AddButton, EmptyState } from '../../components/ui/kit.jsx';
 import { addDays, countdownLabel, diffDays, formatDayMonth, formatLong, formatYear } from '../../lib/dates.js';
-import { fmtClock, fmtDuration } from '../../lib/time.js';
-import { SLEEP_GOAL_MIN, sleepPlan } from '../../lib/sleep.js';
+import { fmtClock, fmtDuration, hmToLabel } from '../../lib/time.js';
+import {
+  SLEEP_GOAL_MIN,
+  buildSleepFromDuration,
+  effectiveBedPlan,
+  sleepPlan,
+  suggestedWakeForNight,
+} from '../../lib/sleep.js';
 import { dayFloor, floorHabits, habitNeutralReason, isHabitHidden, isReducedActive } from '../../lib/stats.js';
 import HabitRow from './HabitRow.jsx';
 import HabitSheet from './HabitSheet.jsx';
+import SleepLogSheet, { nightRangeLabel } from '../sleep/SleepLogSheet.jsx';
 
 const BLOCKS = [
   { id: 'morning', title: 'Matin', subtitle: 'Plancher non-négociable', icon: Sunrise },
@@ -23,6 +30,7 @@ export default function TodayScreen() {
   const { date, setDate, today, setTab } = useNav();
   const [editing, setEditing] = useState(false);
   const [sheetHabit, setSheetHabit] = useState(null);
+  const [sleepSheet, setSleepSheet] = useState(false);
 
   const { settings } = state;
   const log = state.logs[date];
@@ -31,7 +39,9 @@ export default function TodayScreen() {
   const activeFloor = floorHabits(state, date);
   const { done: nDone, total } = dayFloor(state, date);
   const reduced = isReducedActive(settings, date);
-  const sleepTarget = sleepPlan(settings.wakeTime, settings.targetCycles, settings.latencyMin);
+  const dayPlan = effectiveBedPlan(state, date);
+  const sleepTarget = sleepPlan(dayPlan.wakeTime, dayPlan.cycles, dayPlan.latencyMin);
+  const wakeSug = suggestedWakeForNight(state, date);
 
   const go = (delta) => setDate(delta === 0 ? today : addDays(date, delta));
   const saveHabit = (id, data, partnerId) => actions.saveHabitWithLink(id, data, partnerId);
@@ -153,7 +163,11 @@ export default function TodayScreen() {
                         onToggleSkip={() => actions.toggleSkipHabit(date, h.id)}
                         editing={editing}
                         hidden={isHabitHidden(settings, h, date)}
-                        extra={h.screens ? `Cible : au lit à ${fmtClock(sleepTarget.bed)}` : null}
+                        extra={
+                          h.screens
+                            ? `Cible : au lit à ${fmtClock(sleepTarget.bed)} (réveil ${hmToLabel(dayPlan.wakeTime)})`
+                            : null
+                        }
                         onEdit={() => setSheetHabit(h)}
                         onUp={() => actions.moveHabit(h.id, -1)}
                         onDown={() => actions.moveHabit(h.id, 1)}
@@ -173,37 +187,66 @@ export default function TodayScreen() {
         <section className="mt-6">
           {loggedSleep ? (
             <div className="card px-4 py-3 flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2.5 text-sm">
+              <span className="flex items-center gap-2.5 text-sm min-w-0">
                 <Moon size={16} className="text-moss-soft shrink-0" />
-                <span>
+                <span className="truncate tabular-nums">
                   {date === today ? 'Nuit dernière' : 'Nuit enregistrée'} :{' '}
-                  <span className="font-medium tabular-nums">{loggedSleep.label || fmtDuration(loggedSleep.minutes)}</span>
+                  <span className="font-medium">{loggedSleep.label || fmtDuration(loggedSleep.minutes)}</span>
+                  {loggedSleep.bedTime && loggedSleep.wakeTime && (
+                    <span className="text-mute">
+                      {' '}
+                      ({hmToLabel(loggedSleep.bedTime)} → {hmToLabel(loggedSleep.wakeTime)})
+                    </span>
+                  )}
                 </span>
               </span>
-              <button className="text-xs text-mute hover:text-ink" onClick={() => setTab('sleep')}>
+              <button className="text-xs text-mute hover:text-ink shrink-0" onClick={() => setSleepSheet(true)}>
                 Modifier
               </button>
             </div>
           ) : (
             <div className="card p-3.5">
-              <div className="flex items-center gap-2 mb-2.5 text-xs text-mute">
-                <Moon size={14} className="text-amber" />
-                <span>{date === today ? 'Nuit dernière (réveil ce matin)' : 'Durée de sommeil de cette nuit'}</span>
+              <div className="flex items-center justify-between gap-2 mb-2.5 text-xs text-mute">
+                <span className="flex items-center gap-2">
+                  <Moon size={14} className="text-amber" />
+                  <span>{nightRangeLabel(date, today)}</span>
+                </span>
+                <span className="tabular-nums">Réveil {hmToLabel(wakeSug.wakeTime)}</span>
               </div>
               <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2">
                 <button
                   className="btn btn-sm whitespace-nowrap"
-                  onClick={() => actions.setSleep(date, { minutes: SLEEP_GOAL_MIN, label: '7h30+' })}
+                  onClick={() =>
+                    actions.setSleep(
+                      date,
+                      buildSleepFromDuration({
+                        minutes: SLEEP_GOAL_MIN,
+                        label: '7h30+',
+                        wakeTime: wakeSug.wakeTime,
+                        latencyMin: wakeSug.latencyMin,
+                      }),
+                    )
+                  }
                 >
                   7h30+ validé
                 </button>
                 <button
                   className="btn btn-sm"
-                  onClick={() => actions.setSleep(date, { minutes: 360, label: '6h' })}
+                  onClick={() =>
+                    actions.setSleep(
+                      date,
+                      buildSleepFromDuration({
+                        minutes: 360,
+                        label: '6h',
+                        wakeTime: wakeSug.wakeTime,
+                        latencyMin: wakeSug.latencyMin,
+                      }),
+                    )
+                  }
                 >
                   6h
                 </button>
-                <button className="btn btn-sm text-mute" onClick={() => setTab('sleep')}>
+                <button className="btn btn-sm text-mute" onClick={() => setSleepSheet(true)}>
                   Autre…
                 </button>
               </div>
@@ -223,6 +266,18 @@ export default function TodayScreen() {
         onClose={() => setSheetHabit(null)}
         onSave={saveHabit}
         onDelete={actions.deleteHabit}
+      />
+
+      <SleepLogSheet
+        open={sleepSheet}
+        nightDate={date}
+        today={today}
+        loggedSleep={loggedSleep}
+        suggestedPlan={wakeSug}
+        wakePresets={settings.wakePresets}
+        onClose={() => setSleepSheet(false)}
+        onSave={(s) => actions.setSleep(date, s)}
+        onClear={() => actions.setSleep(date, null)}
       />
     </>
   );

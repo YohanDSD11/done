@@ -1,14 +1,22 @@
-import { useState } from 'react';
-import { Minus, Moon, Pencil, Plus, Target } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, Minus, Moon, Pencil, Plus, Target } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useNav } from '../../state/NavContext.jsx';
 import ScreenHeader from '../../components/layout/ScreenHeader.jsx';
 import DayNav from '../../components/ui/DayNav.jsx';
 import Sheet from '../../components/ui/Sheet.jsx';
-import { Field, Segmented } from '../../components/ui/kit.jsx';
+import { Field } from '../../components/ui/kit.jsx';
 import { addDays, formatDayMonth } from '../../lib/dates.js';
 import { fmtClock, fmtDuration, hmToLabel } from '../../lib/time.js';
-import { SLEEP_GOAL_MIN, sleepDurationBetween, sleepPlan } from '../../lib/sleep.js';
+import { firstLogKey } from '../../lib/stats.js';
+import {
+  SLEEP_GOAL_MIN,
+  buildSleepFromDuration,
+  effectiveBedPlan,
+  sleepPlan,
+  suggestedWakeForNight,
+} from '../../lib/sleep.js';
+import SleepLogSheet, { nightRangeLabel } from './SleepLogSheet.jsx';
 
 function CycleCard({ plan, selected, onSelect }) {
   return (
@@ -23,7 +31,7 @@ function CycleCard({ plan, selected, onSelect }) {
         </span>
         {selected && (
           <span className="inline-flex items-center gap-1 text-[11px] text-amber">
-            <Target size={12} /> Objectif
+            <Target size={12} /> Choisi
           </span>
         )}
       </div>
@@ -41,50 +49,106 @@ function CycleCard({ plan, selected, onSelect }) {
   );
 }
 
-function nightLabel(night, today) {
-  const prev = addDays(night, -1);
-  if (night === today) return `Nuit du ${formatDayMonth(prev)} → ce matin`;
-  if (night === addDays(today, -1)) return `Nuit du ${formatDayMonth(prev)} → hier matin`;
-  return `Nuit du ${formatDayMonth(prev)} → ${formatDayMonth(night)}`;
+function eveningLabel(eveningDate, today) {
+  const wakeDay = addDays(eveningDate, 1);
+  if (eveningDate === today) return `Ce soir (${formatDayMonth(eveningDate)} → réveil demain)`;
+  if (eveningDate === addDays(today, 1)) return `Demain soir (${formatDayMonth(eveningDate)})`;
+  return `Soir du ${formatDayMonth(eveningDate)} (réveil ${formatDayMonth(wakeDay)})`;
 }
 
 export default function SleepScreen() {
   const { state, actions } = useStore();
   const { today } = useNav();
   const { settings } = state;
-  const [night, setNight] = useState(today); // date du réveil (matin)
-  const [custom, setCustom] = useState(false);
-  const [customMode, setCustomMode] = useState('duration'); // 'duration' | 'times'
-  const [h, setH] = useState(7);
-  const [m, setM] = useState(0);
-  const [bedTime, setBedTime] = useState('23:30');
-  const [actualWake, setActualWake] = useState(settings.wakeTime);
+
+  // Partie 1 : Calculateur indépendant (ne modifie aucun jour tant qu'on n'applique pas)
+  const [planEvening, setPlanEvening] = useState(today);
+  const savedForEvening = state.logs[planEvening]?.bedPlan ?? null;
+  const activeForEvening = effectiveBedPlan(state, planEvening);
+
+  const [simWake, setSimWake] = useState(activeForEvening.wakeTime);
+  const [simLatency, setSimLatency] = useState(activeForEvening.latencyMin);
+  const [simCycles, setSimCycles] = useState(activeForEvening.cycles);
+
+  useEffect(() => {
+    const p = effectiveBedPlan(state, planEvening);
+    setSimWake(p.wakeTime);
+    setSimLatency(p.latencyMin);
+    setSimCycles(p.cycles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planEvening]);
+
+  // Partie 2 : Logger / modifier une nuit passée
+  const [night, setNight] = useState(today);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const [editPresets, setEditPresets] = useState(false);
   const [p1, setP1] = useState(settings.wakePresets[0] ?? '06:45');
   const [p2, setP2] = useState(settings.wakePresets[1] ?? '07:00');
 
-  const plans = [5, 6].map((c) => sleepPlan(settings.wakeTime, c, settings.latencyMin));
+  const plans = [5, 6].map((c) => sleepPlan(simWake, c, simLatency));
+  const simSelectedPlan = sleepPlan(simWake, simCycles, simLatency);
+  const matchesEvening =
+    activeForEvening.wakeTime === simWake &&
+    activeForEvening.latencyMin === simLatency &&
+    activeForEvening.cycles === simCycles;
+  const matchesDefault =
+    settings.wakeTime === simWake &&
+    settings.latencyMin === simLatency &&
+    settings.targetCycles === simCycles;
+
+  const isPreset = settings.wakePresets.includes(simWake);
+  const adjSimLatency = (d) => setSimLatency((l) => Math.min(60, Math.max(0, l + d)));
+
   const logged = state.logs[night]?.sleep ?? null;
+  const sug = suggestedWakeForNight(state, night);
 
-  const isPreset = settings.wakePresets.includes(settings.wakeTime);
-  const setLatency = (d) =>
-    actions.updateSettings({ latencyMin: Math.min(60, Math.max(0, settings.latencyMin + d)) });
+  const firstKey = firstLogKey(state);
+  const missingNights = firstKey
+    ? Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter(
+        (k) => k >= firstKey && !state.logs[k]?.sleep,
+      )
+    : [];
 
-  const log = (minutes, label) => actions.setSleep(night, { minutes, label });
-  const go = (delta) => setNight(delta === 0 ? today : addDays(night, delta));
-
-  const customMinutes = customMode === 'times' ? sleepDurationBetween(bedTime, actualWake) : Number(h) * 60 + Number(m);
-  const canSaveCustom =
-    customMode === 'times' ? Boolean(bedTime && actualWake && customMinutes > 0) : customMinutes > 0 && Number(m) < 60;
+  const quickLog = (minutes, label) => {
+    actions.setSleep(
+      night,
+      buildSleepFromDuration({
+        minutes,
+        label,
+        wakeTime: sug.wakeTime,
+        latencyMin: sug.latencyMin,
+      }),
+    );
+  };
 
   return (
     <>
       <ScreenHeader title="Sommeil" subtitle="Calculateur par cycles de 1h30" />
 
       <section className="card p-4 mb-4">
+        <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-line">
+          <button
+            className="icon-btn h-8 w-8"
+            onClick={() => setPlanEvening((d) => addDays(d, -1))}
+            aria-label="Soir précédent"
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <span className="text-xs sm:text-[13px] font-medium text-ink text-center">
+            {eveningLabel(planEvening, today)}
+          </span>
+          <button
+            className="icon-btn h-8 w-8"
+            onClick={() => setPlanEvening((d) => addDays(d, 1))}
+            aria-label="Soir suivant"
+          >
+            <ChevronRight size={17} />
+          </button>
+        </div>
+
         <div className="flex items-center justify-between mb-1.5">
-          <span className="label mb-0">À quelle heure te réveilles-tu ?</span>
+          <span className="label mb-0">Heure de réveil souhaitée</span>
           <button
             className="text-xs text-mute hover:text-ink inline-flex items-center gap-1"
             onClick={() => {
@@ -100,16 +164,16 @@ export default function SleepScreen() {
           {settings.wakePresets.map((p) => (
             <button
               key={p}
-              onClick={() => actions.updateSettings({ wakeTime: p })}
-              className={`btn flex-1 tabular-nums ${settings.wakeTime === p ? 'border-amber/60 text-amber' : ''}`}
+              onClick={() => setSimWake(p)}
+              className={`btn flex-1 tabular-nums ${simWake === p ? 'border-amber/60 text-amber' : ''}`}
             >
               {hmToLabel(p)}
             </button>
           ))}
           <input
             type="time"
-            value={settings.wakeTime}
-            onChange={(e) => e.target.value && actions.updateSettings({ wakeTime: e.target.value })}
+            value={simWake}
+            onChange={(e) => e.target.value && setSimWake(e.target.value)}
             aria-label="Heure de réveil libre"
             className={`input tabular-nums flex-1 text-center ${isPreset ? '' : 'border-amber/60 text-amber'}`}
           />
@@ -120,11 +184,11 @@ export default function SleepScreen() {
             <p className="text-xs text-mute">Temps estimé pour s'endormir une fois au lit</p>
           </div>
           <div className="flex items-center gap-1">
-            <button className="icon-btn border border-line" onClick={() => setLatency(-5)} aria-label="Moins 5 minutes">
+            <button className="icon-btn border border-line" onClick={() => adjSimLatency(-5)} aria-label="Moins 5 minutes">
               <Minus size={16} />
             </button>
-            <span className="w-14 text-center tabular-nums text-sm">{settings.latencyMin} min</span>
-            <button className="icon-btn border border-line" onClick={() => setLatency(5)} aria-label="Plus 5 minutes">
+            <span className="w-14 text-center tabular-nums text-sm">{simLatency} min</span>
+            <button className="icon-btn border border-line" onClick={() => adjSimLatency(5)} aria-label="Plus 5 minutes">
               <Plus size={16} />
             </button>
           </div>
@@ -133,117 +197,151 @@ export default function SleepScreen() {
 
       <div className="space-y-3">
         {plans.map((p) => (
-          <CycleCard
-            key={p.cycles}
-            plan={p}
-            selected={settings.targetCycles === p.cycles}
-            onSelect={() => actions.updateSettings({ targetCycles: p.cycles })}
-          />
+          <CycleCard key={p.cycles} plan={p} selected={simCycles === p.cycles} onSelect={() => setSimCycles(p.cycles)} />
         ))}
       </div>
-      <p className="text-xs text-mute mt-2.5 px-1">
-        Touche une carte pour en faire ton objectif : l'heure cible s'affiche dans Aujourd'hui sur l'habitude liée au coucher.
-      </p>
+
+      <div className="card p-3.5 mt-3 space-y-2.5">
+        {matchesEvening && savedForEvening ? (
+          <p className="text-xs text-moss-soft flex items-center gap-1.5 tabular-nums">
+            <Check size={14} strokeWidth={2.5} />
+            Cible enregistrée pour ce soir : au lit à {fmtClock(simSelectedPlan.bed)} (réveil {hmToLabel(simWake)}).
+          </p>
+        ) : (
+          <button
+            className="btn btn-primary w-full tabular-nums"
+            onClick={() =>
+              actions.setBedPlan(planEvening, { wakeTime: simWake, cycles: simCycles, latencyMin: simLatency })
+            }
+          >
+            Appliquer à {planEvening === today ? 'ce soir' : formatDayMonth(planEvening)} (au lit {fmtClock(simSelectedPlan.bed)})
+          </button>
+        )}
+        <div className="flex items-center justify-between gap-2 text-xs text-mute">
+          {!matchesDefault ? (
+            <button
+              className="hover:text-ink underline underline-offset-2"
+              onClick={() =>
+                actions.updateSettings({ wakeTime: simWake, targetCycles: simCycles, latencyMin: simLatency })
+              }
+            >
+              Enregistrer par défaut
+            </button>
+          ) : (
+            <span>Correspond à tes valeurs par défaut.</span>
+          )}
+          {savedForEvening && (
+            <button
+              className="hover:text-ink underline underline-offset-2 ml-auto"
+              onClick={() => {
+                actions.setBedPlan(planEvening, null);
+                setSimWake(settings.wakeTime);
+                setSimLatency(settings.latencyMin);
+                setSimCycles(settings.targetCycles);
+              }}
+            >
+              Revenir au défaut
+            </button>
+          )}
+        </div>
+      </div>
 
       <section className="mt-8">
         <h2 className="section-title mb-1 px-0.5">Enregistrer une nuit passée</h2>
         <p className="text-xs text-mute mb-3 px-0.5">
-          Note combien tu as dormi la nuit dernière (chaque nuit est rattachée au jour du réveil dans l'Historique).
+          Chaque nuit est classée au matin du réveil. Navigue vers un jour oublié pour le compléter ou le modifier.
         </p>
+
+        {missingNights.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap mb-3">
+            <span className="text-xs text-mute mr-1">Non renseignées :</span>
+            {missingNights.map((k) => (
+              <button
+                key={k}
+                onClick={() => setNight(k)}
+                className={`h-7 px-2.5 rounded-full text-xs border transition-colors duration-150 ${
+                  night === k ? 'border-amber/60 bg-raised text-amber' : 'border-line text-mute hover:text-ink'
+                }`}
+              >
+                {k === today ? 'Ce matin' : formatDayMonth(k)}
+              </button>
+            ))}
+          </div>
+        )}
+
         <DayNav
           date={night}
           today={today}
-          onChange={go}
+          onChange={(d) => setNight(d === 0 ? today : addDays(night, d))}
           prevLabel="Nuit précédente"
           nextLabel="Nuit suivante"
-          labelOverride={nightLabel(night, today)}
+          labelOverride={nightRangeLabel(night, today)}
         />
-        <div className="card p-4 mt-3">
-          <div className="flex items-center gap-2.5 mb-3.5 text-sm">
-            <Moon size={16} className="text-amber" />
-            {logged ? (
-              <span>
-                Durée enregistrée : <span className="font-medium tabular-nums">{logged.label || fmtDuration(logged.minutes)}</span>
-              </span>
-            ) : (
-              <span className="text-mute">Pas encore de nuit enregistrée pour ce réveil</span>
-            )}
-          </div>
-          <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-2">
-            <button
-              className={`btn whitespace-nowrap px-2 ${logged?.label === '7h30+' ? 'bg-moss border-moss' : ''}`}
-              onClick={() => log(SLEEP_GOAL_MIN, '7h30+')}
-            >
-              7h30+ validé
-            </button>
-            <button
-              className={`btn ${logged?.label === '6h' ? 'border-amber/60 text-amber' : ''}`}
-              onClick={() => log(360, '6h')}
-            >
-              6h
-            </button>
-            <button
-              className={`btn ${logged && !['7h30+', '6h'].includes(logged.label) ? 'border-amber/60 text-amber' : ''}`}
-              onClick={() => {
-                setActualWake(settings.wakeTime);
-                setCustom(true);
-              }}
-            >
-              Autre…
-            </button>
-          </div>
-          {logged && (
-            <button className="mt-3 text-xs text-mute underline underline-offset-2" onClick={() => actions.setSleep(night, null)}>
-              Effacer cette nuit
-            </button>
+
+        <div className="card p-4 mt-3 space-y-3">
+          {logged ? (
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-sm">
+                <Moon size={16} className="text-moss-soft mt-0.5 shrink-0" />
+                <div>
+                  <p className="font-medium tabular-nums">
+                    {logged.label || fmtDuration(logged.minutes)}
+                    {logged.bedTime && logged.wakeTime && (
+                      <span className="text-mute font-normal">
+                        {' '}
+                        · coucher {hmToLabel(logged.bedTime)} → réveil {hmToLabel(logged.wakeTime)}
+                      </span>
+                    )}
+                  </p>
+                  {logged.onsetTime && (
+                    <p className="text-xs text-mute mt-0.5 tabular-nums">
+                      Endormissement {hmToLabel(logged.onsetTime)} · marge {logged.latencyMin ?? 15} min
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button className="btn btn-sm shrink-0" onClick={() => setSheetOpen(true)}>
+                <Pencil size={13} /> Modifier
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center justify-between gap-2 text-xs text-mute">
+                <span className="flex items-center gap-2">
+                  <Moon size={14} className="text-amber" />
+                  Base : réveil {hmToLabel(sug.wakeTime)} · {sug.latencyMin} min
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                <button className="btn btn-sm px-1 whitespace-nowrap" onClick={() => quickLog(SLEEP_GOAL_MIN, '7h30+')}>
+                  7h30+
+                </button>
+                <button className="btn btn-sm px-1" onClick={() => quickLog(540, '9h00')}>
+                  9h00
+                </button>
+                <button className="btn btn-sm px-1" onClick={() => quickLog(360, '6h')}>
+                  6h
+                </button>
+                <button className="btn btn-sm px-1 text-mute" onClick={() => setSheetOpen(true)}>
+                  Autre…
+                </button>
+              </div>
+            </>
           )}
         </div>
       </section>
 
-      <Sheet open={custom} onClose={() => setCustom(false)} title="Durée de la nuit">
-        <Segmented
-          value={customMode}
-          onChange={setCustomMode}
-          options={[
-            { value: 'duration', label: 'Durée directe' },
-            { value: 'times', label: 'Coucher → Réveil' },
-          ]}
-        />
-        {customMode === 'duration' ? (
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Heures">
-              <input className="input tabular-nums" inputMode="numeric" value={h} onChange={(e) => setH(e.target.value.replace(/\D/g, '').slice(0, 2))} />
-            </Field>
-            <Field label="Minutes">
-              <input className="input tabular-nums" inputMode="numeric" value={m} onChange={(e) => setM(e.target.value.replace(/\D/g, '').slice(0, 2))} />
-            </Field>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Endormi vers">
-                <input type="time" className="input tabular-nums" value={bedTime} onChange={(e) => setBedTime(e.target.value)} />
-              </Field>
-              <Field label="Réveillé à">
-                <input type="time" className="input tabular-nums" value={actualWake} onChange={(e) => setActualWake(e.target.value)} />
-              </Field>
-            </div>
-            <p className="text-sm text-mute tabular-nums">
-              Durée calculée : <span className="text-ink font-medium">{fmtDuration(customMinutes)}</span>
-            </p>
-          </div>
-        )}
-        <button
-          className="btn btn-primary w-full"
-          disabled={!canSaveCustom}
-          onClick={() => {
-            log(customMinutes, fmtDuration(customMinutes));
-            setCustom(false);
-          }}
-        >
-          Enregistrer
-        </button>
-      </Sheet>
+      <SleepLogSheet
+        open={sheetOpen}
+        nightDate={night}
+        today={today}
+        loggedSleep={logged}
+        suggestedPlan={sug}
+        wakePresets={settings.wakePresets}
+        onClose={() => setSheetOpen(false)}
+        onSave={(s) => actions.setSleep(night, s)}
+        onClear={() => actions.setSleep(night, null)}
+      />
 
       <Sheet open={editPresets} onClose={() => setEditPresets(false)} title="Raccourcis de réveil">
         <div className="grid grid-cols-2 gap-3">
@@ -260,6 +358,7 @@ export default function SleepScreen() {
           onClick={() => {
             const next = p1 === p2 ? [p1] : [p1, p2];
             actions.updateSettings({ wakePresets: next, wakeTime: next[0] });
+            setSimWake(next[0]);
             setEditPresets(false);
           }}
         >

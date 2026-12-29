@@ -1,8 +1,17 @@
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.0';
 
 const SEEN_KEY = 'done.seenVersion';
 
 export const CHANGELOG = [
+  {
+    version: '1.3.0',
+    title: 'Nouveautés · v1.3',
+    items: [
+      'Cibles de coucher par soir : tester une heure dans la calculatrice Sommeil ne modifie plus tes autres jours ; applique ta cible à un soir précis (ce soir, demain soir…) sans écraser la veille.',
+      'Enregistrement complet des nuits : réveil, durée et temps d’endormissement calculent automatiquement ton heure de coucher, avec édition facile des nuits passées oubliées.',
+      'Historique enrichi : moyennes d’heure de coucher et de réveil sur 14 nuits, plus détail au toucher sur chaque barre.',
+    ],
+  },
   {
     version: '1.2.0',
     title: 'Nouveautés · v1.2',

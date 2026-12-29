@@ -40,13 +40,6 @@ export const visibleHabits = (state, date = todayKey()) =>
 export const floorHabits = (state, date = todayKey()) =>
   visibleHabits(state, date).filter((h) => h.block !== 'bonus');
 
-const floorFor = (state, date, filter) => {
-  const floor = floorHabits(state, date);
-  if (filter === 'treatment') return floor.filter((h) => h.tag === 'treatment');
-  if (filter === 'hygiene') return floor.filter((h) => h.tag === 'hygiene');
-  return floor;
-};
-
 /** Groupe d'habitudes mutuellement liées sur une journée (ex. douche matin / douche soir). */
 export function habitLinkGroup(h) {
   if (h.linkGroup === 'none') return null;

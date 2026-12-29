@@ -113,16 +113,42 @@ function normReview(r) {
   };
 }
 
+function normSleep(s) {
+  if (!isObj(s)) return null;
+  const minutes = num(s.minutes);
+  if (minutes === null) return null;
+  const latencyMin = num(s.latencyMin);
+  return {
+    minutes,
+    label: str(s.label),
+    wakeTime: HM.test(s.wakeTime) ? s.wakeTime.padStart(5, '0') : null,
+    latencyMin: latencyMin === null ? null : Math.min(120, Math.max(0, latencyMin)),
+    onsetTime: HM.test(s.onsetTime) ? s.onsetTime.padStart(5, '0') : null,
+    bedTime: HM.test(s.bedTime) ? s.bedTime.padStart(5, '0') : null,
+  };
+}
+
+function normBedPlan(p) {
+  if (!isObj(p) || !HM.test(p.wakeTime)) return null;
+  const cycles = p.cycles === 5 || p.cycles === 6 ? p.cycles : 5;
+  const latencyMin = num(p.latencyMin);
+  return {
+    wakeTime: p.wakeTime.padStart(5, '0'),
+    cycles,
+    latencyMin: latencyMin === null ? 15 : Math.min(120, Math.max(0, latencyMin)),
+  };
+}
+
 function normLogs(logs) {
   const out = {};
   if (!isObj(logs)) return out;
   for (const [k, v] of Object.entries(logs)) {
     if (!KEY.test(k) || !isObj(v)) continue;
-    const minutes = isObj(v.sleep) ? num(v.sleep.minutes) : null;
     out[k] = {
       done: arr(v.done).map(String),
       skipped: arr(v.skipped).map(String),
-      sleep: minutes === null ? null : { minutes, label: str(v.sleep.label) },
+      sleep: normSleep(v.sleep),
+      bedPlan: normBedPlan(v.bedPlan),
     };
   }
   return out;

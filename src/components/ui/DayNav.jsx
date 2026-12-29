@@ -11,7 +11,7 @@ export default function DayNav({ date, today, onChange, prevLabel = 'Jour préc�
       </button>
       <button
         onClick={() => onChange(0)}
-        className={`h-9 px-4 rounded-full text-[13px] font-medium border transition-colors duration-150 ${
+        className={`min-h-9 py-1 px-3.5 rounded-full text-xs sm:text-[13px] whitespace-nowrap font-medium border transition-colors duration-150 ${
           isToday ? 'border-line text-mute cursor-default' : 'border-amber/50 text-amber hover:bg-amber/10'
         }`}
         aria-label="Revenir à aujourd'hui"

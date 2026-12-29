@@ -7,7 +7,7 @@ import { habitLinkGroup } from '../lib/stats.js';
  */
 export function createActions(update) {
   const logOf = (s, date) => {
-    const log = (s.logs[date] ??= { done: [], skipped: [], sleep: null });
+    const log = (s.logs[date] ??= { done: [], skipped: [], sleep: null, bedPlan: null });
     log.skipped ??= [];
     return log;
   };
@@ -27,7 +27,20 @@ export function createActions(update) {
           log.done.push(id);
           const si = log.skipped.indexOf(id);
           if (si >= 0) log.skipped.splice(si, 1);
+          // Fige la cible de ce soir lorsqu'on valide l'habitude liée au coucher, si aucune cible n'était encore posée.
+          const h = s.habits.find((x) => x.id === id);
+          if (h?.screens && !log.bedPlan) {
+            log.bedPlan = {
+              wakeTime: s.settings.wakeTime,
+              cycles: s.settings.targetCycles,
+              latencyMin: s.settings.latencyMin,
+            };
+          }
         }
+      }),
+    setBedPlan: (date, bedPlan) =>
+      update((s) => {
+        logOf(s, date).bedPlan = bedPlan;
       }),
     toggleSkipHabit: (date, id) =>
       update((s) => {

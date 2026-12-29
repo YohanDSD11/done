@@ -7,10 +7,11 @@ export const parseHM = (s) => {
 
 export const wrap = (m) => ((m % 1440) + 1440) % 1440;
 
-/** 405 -> "6h45" ; 1380 -> "23h00" */
+/** 405 -> "6h45" ; 15 -> "00h15" ; 1380 -> "23h00" */
 export const fmtClock = (m) => {
   const v = wrap(m);
-  return `${Math.floor(v / 60)}h${pad(v % 60)}`;
+  const h = Math.floor(v / 60);
+  return `${h === 0 ? '00' : h}h${pad(v % 60)}`;
 };
 
 /** 450 -> "7h30" */

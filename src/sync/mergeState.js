@@ -32,7 +32,8 @@ export function mergeStates(local, remote) {
     const doneSet = new Set(done);
     const skipped = uniq(la.skipped, lb.skipped).filter((id) => !doneSet.has(id));
     const sleep = remoteNewer ? lb.sleep ?? la.sleep : la.sleep ?? lb.sleep;
-    logs[k] = { done, skipped, sleep };
+    const bedPlan = remoteNewer ? lb.bedPlan ?? la.bedPlan : la.bedPlan ?? lb.bedPlan;
+    logs[k] = { done, skipped, sleep, bedPlan };
   }
 
   const pickList = (p, s) => (p.length > 0 ? p : s);

@@ -17,8 +17,9 @@ import {
   streak,
 } from '../../lib/stats.js';
 import { addDays, formatDayMonth, formatLong, weekdayMon } from '../../lib/dates.js';
-import { fmtDuration } from '../../lib/time.js';
-import { SLEEP_GOAL_MIN } from '../../lib/sleep.js';
+import { fmtClock, fmtDuration, hmToLabel } from '../../lib/time.js';
+import { SLEEP_GOAL_MIN, avgClockMinutes, suggestedWakeForNight } from '../../lib/sleep.js';
+import SleepLogSheet from '../sleep/SleepLogSheet.jsx';
 import Heatmap from './Heatmap.jsx';
 
 const WEEKDAYS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -36,47 +37,94 @@ function Stat({ label, value, sub, note }) {
   );
 }
 
-function SleepBars({ state, keys }) {
+function SleepBars({ state, keys, onEditNight }) {
   const max = 600;
+  const [picked, setPicked] = useState(null);
   const avg = sleepAverage(state, keys);
+  const sleeps = keys.map((k) => state.logs[k]?.sleep).filter(Boolean);
+  const avgBed = avgClockMinutes(sleeps.map((s) => s.bedTime).filter(Boolean));
+  const avgWake = avgClockMinutes(sleeps.map((s) => s.wakeTime).filter(Boolean));
+  const pickedSleep = picked ? state.logs[picked]?.sleep : null;
+
   return (
     <div className="card p-4">
-      <div className="flex items-baseline justify-between mb-3">
+      <div className="flex items-baseline justify-between gap-2 mb-1">
         <h3 className="font-medium">Sommeil · 14 dernières nuits</h3>
         <span className="text-xs text-mute tabular-nums">{avg ? `moy. ${fmtDuration(avg)}` : 'aucune nuit'}</span>
       </div>
+      {(avgBed !== null || avgWake !== null) && (
+        <p className="text-xs text-mute tabular-nums mb-3">
+          {avgBed !== null && `Coucher moy. ${fmtClock(avgBed)}`}
+          {avgBed !== null && avgWake !== null && ' · '}
+          {avgWake !== null && `Réveil moy. ${fmtClock(avgWake)}`}
+        </p>
+      )}
+      {avgBed === null && avgWake === null && <div className="mb-2" />}
       <div className="relative flex items-end gap-1 h-24">
         <div
-          className="absolute inset-x-0 border-t border-dashed border-line"
+          className="absolute inset-x-0 border-t border-dashed border-line pointer-events-none"
           style={{ bottom: `${(SLEEP_GOAL_MIN / max) * 100}%` }}
         />
         {keys.map((k) => {
           const s = state.logs[k]?.sleep;
+          const active = picked === k;
           return (
-            <div key={k} className="flex-1 h-full flex items-end" title={s ? fmtDuration(s.minutes) : 'non renseigné'}>
+            <button
+              key={k}
+              type="button"
+              onClick={() => setPicked(active ? null : k)}
+              aria-label={`${k} : ${s ? fmtDuration(s.minutes) : 'non renseigné'}`}
+              className="flex-1 h-full flex items-end focus:outline-none"
+            >
               <div
-                className={`w-full rounded-sm transition-all duration-500 ${
+                className={`w-full rounded-sm transition-all duration-300 ${
                   s ? (s.minutes >= SLEEP_GOAL_MIN ? 'bg-moss' : 'bg-amber/70') : 'bg-line/60'
-                }`}
-                style={{ height: s ? `${Math.min(100, (s.minutes / max) * 100)}%` : '4%' }}
+                } ${active ? 'ring-1 ring-ink' : ''}`}
+                style={{ height: s ? `${Math.min(100, (s.minutes / max) * 100)}%` : '6%' }}
               />
-            </div>
+            </button>
           );
         })}
       </div>
-      <p className="text-[11px] text-mute mt-2">Trait pointillé : 7h30</p>
+      {picked ? (
+        <div className="mt-3 pt-2.5 border-t border-line flex items-center justify-between gap-2 text-xs">
+          <span className="text-mute tabular-nums truncate">
+            <span className="text-ink font-medium">{formatDayMonth(picked)}</span> :{' '}
+            {pickedSleep ? (
+              <>
+                {pickedSleep.label || fmtDuration(pickedSleep.minutes)}
+                {pickedSleep.bedTime && pickedSleep.wakeTime
+                  ? ` (${hmToLabel(pickedSleep.bedTime)} → ${hmToLabel(pickedSleep.wakeTime)})`
+                  : ''}
+              </>
+            ) : (
+              'non renseigné'
+            )}
+          </span>
+          <button
+            type="button"
+            className="text-amber shrink-0"
+            onClick={() => onEditNight(picked)}
+          >
+            {pickedSleep ? 'Modifier' : 'Compléter'}
+          </button>
+        </div>
+      ) : (
+        <p className="text-[11px] text-mute mt-2">Trait pointillé : 7h30 · touche une barre pour le détail</p>
+      )}
     </div>
   );
 }
 
 export default function HistoryScreen() {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const { today, setDate, setTab } = useNav();
   const { settings } = state;
   const [filter, setFilter] = useState('global');
   const [range, setRange] = useState(30);
   const [shift, setShift] = useState(0); // décalage en périodes vers le passé (0 = aujourd'hui)
   const [selected, setSelected] = useState(null);
+  const [editNight, setEditNight] = useState(null);
 
   const filters = settings.trackTreatment ? FILTERS : FILTERS.filter((f) => f.id !== 'treatment');
   const activeFilter = filters.some((f) => f.id === filter) ? filter : 'global';
@@ -224,7 +272,13 @@ export default function HistoryScreen() {
                   : selFloor.skipped > 0
                     ? 'Non prévu ce jour'
                     : 'Aucune habitude'}
-                {selSleep ? ` · nuit ${selSleep.label || fmtDuration(selSleep.minutes)}` : ''}
+                {selSleep
+                  ? ` · nuit ${selSleep.label || fmtDuration(selSleep.minutes)}${
+                      selSleep.bedTime && selSleep.wakeTime
+                        ? ` (${hmToLabel(selSleep.bedTime)} → ${hmToLabel(selSleep.wakeTime)})`
+                        : ''
+                    }`
+                  : ''}
               </p>
               {selBonus.length > 0 && (
                 <p className="text-xs text-moss-soft mt-0.5 truncate">Bonus : {selBonus.join(', ')}</p>
@@ -273,7 +327,7 @@ export default function HistoryScreen() {
       </p>
 
       <div className="mt-6 space-y-4">
-        <SleepBars state={state} keys={lastDays(today, 14)} />
+        <SleepBars state={state} keys={lastDays(today, 14)} onEditNight={setEditNight} />
 
         <div className="card p-4">
           <h3 className="font-medium mb-3">Kill-List</h3>
@@ -311,6 +365,18 @@ export default function HistoryScreen() {
           </span>
         </div>
       </div>
+
+      <SleepLogSheet
+        open={!!editNight}
+        nightDate={editNight ?? today}
+        today={today}
+        loggedSleep={editNight ? state.logs[editNight]?.sleep ?? null : null}
+        suggestedPlan={editNight ? suggestedWakeForNight(state, editNight) : null}
+        wakePresets={settings.wakePresets}
+        onClose={() => setEditNight(null)}
+        onSave={(s) => editNight && actions.setSleep(editNight, s)}
+        onClear={() => editNight && actions.setSleep(editNight, null)}
+      />
     </>
   );
 }
