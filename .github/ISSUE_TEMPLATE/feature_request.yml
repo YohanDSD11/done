@@ -1,0 +1,11 @@
+name: Proposer une amélioration
+description: Suggérer une fonctionnalité ou un ajustement sobre et utile
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Idée ou besoin
+      description: Quel problème cela résout-il au quotidien ?
+    validations:
+      required: true

@@ -1,0 +1,21 @@
+name: Signaler un bug
+description: Décrire un problème rencontré dans l'application
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Description du problème
+      description: Que se passe-t-il et quel était le comportement attendu ?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Appareil et navigateur
+      placeholder: Ex. iPhone Safari (PWA), Chrome Desktop...
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      placeholder: 1. Ouvrir l'onglet...

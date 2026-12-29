@@ -1,83 +1,114 @@
 # Done.
 
-Suivi quotidien personnel : plancher matin/soir, Kill-List, sommeil par cycles, historique et bilans.
-PWA mobile-first (React + Vite + Tailwind CSS + Lucide), rapide d'une main sur iPhone et desktop, sans gamification.
+Application web personnelle (PWA mobile-first) de suivi quotidien, sobre et sans gamification : plancher matin/soir, objectifs binaires (Kill-List), calculateur de sommeil par cycles, historique factuel et bilans périodiques.
 
-## Principe « gratuit & public, données privées »
+Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, avec une esthétique sombre et apaisée.
 
-Le code source est public et déployable gratuitement sur GitHub Pages ou Vercel **sans aucune donnée personnelle** :
-au premier lancement, l'application démarre vide (tous les écrans et réglages sont prêts à l'emploi).
-Tes données restent dans le navigateur de chaque appareil (`localStorage`) et, si tu le souhaites, dans ton propre
-compte Supabase privé protégé par Row Level Security (RLS).
+---
+
+## Philosophie
+
+- **Zéro friction** : pas de confettis, pas de messages culpabilisants, pas de tableaux surchargés. Uniquement des faits et des repères lisibles d'un coup d'œil.
+- **Démarrage vierge & privé** : le code source ne contient aucune donnée personnelle ni modèle imposé. Chacun construit ses habitudes, ses catégories et ses points de contrôle selon ses besoins.
+- **Local d'abord, synchronisé si souhaité** : l'application fonctionne hors-ligne dès le chargement grâce au stockage local (`localStorage`). La gestion de compte (e-mail / mot de passe) et la synchronisation multi-appareils sont déjà intégrées avec isolation stricte des données par utilisateur (Row Level Security sur Supabase).
+
+---
 
 ## Fonctionnalités
 
-- **Aujourd'hui** :
-  - Blocs **Matin**, **Soir** (plancher non-négociable) et **Bonus / Rythme**.
-  - Navigation **Hier / Aujourd'hui / Demain** pour cocher ou corriger un jour oublié à tout moment.
-  - **Prise de traitement** (optionnelle globalement dans Réglages, 1 ou 2 prises/jour, limitable à une période) :
-    3 états possibles (*À faire / Pris / Non prévu* via le bouton « Pas prévu ce soir »). L'état *Non prévu* exclut
-    la prise du dénominateur du jour sans casser la validation globale ni la série.
-  - **Habitudes liées** (ex. Douche matin / Douche soir, ou toute paire choisie dans la fiche) : ne compte
-    qu'une seule fois par jour ; cocher l'une passe automatiquement l'autre en état neutre.
-  - **Période allégée** : masque automatiquement les habitudes marquées comme optionnelles sur une plage de dates.
-  - **Log rapide de la nuit** directement en bas d'écran (`7h30+` / `6h` / `Autre…`) + rappel discret à l'approche d'un bilan.
-- **Kill-List** : règle binaire par catégories, barres de progression chiffrées, saisie directe ou incrémentale
-  (`+250` / `-100`), badge *Cible atteinte*, filtres *Toutes / À faire / Faites* et catégories pliables.
-- **Sommeil** : calculateur par cycles de 1h30 selon l'heure de réveil (2 raccourcis personnalisables + heure libre
-  + marge d'endormissement), et enregistrement des nuits passées (durée directe ou *Coucher → Réveil*).
-- **Historique** : heatmap 30 ou 90 jours avec navigation dans les mois passés, filtres *Global / Traitement /
-  Hygiène / Sommeil*, repère visuel des jours *Non prévu*, séries en cours + records, graphique 14 nuits et résumé.
-- **Bilans** : fiches datées (*À venir / Fait*) avec 3 champs (*Faits marquants*, *Points de blocage*,
-  *Ajustement concret*) et capture des repères chiffrés du jour au moment de la validation.
-- **Réglages & PWA** :
-  - **Compte optionnel (Supabase)** : connexion e-mail/mot de passe, mot de passe oublié ou modifiable,
-    synchronisation « local d'abord » et fusion intelligente en cas de conflit entre appareils.
-  - **Export / Import JSON** (sauvegarde manuelle et transfert sans compte) et réinitialisation confirmée.
-  - **Mise à jour automatique** : l'application vérifie les nouvelles versions à chaque retour au premier plan,
-    actualise proprement et affiche les notes de version (*Nouveautés*).
+### Aujourd'hui (écran principal)
+- **Blocs structurés** : *Matin*, *Soir* (plancher quotidien) et *Bonus / Rythme* (hors décompte du taux).
+- **Rattrapage sans friction** : navigation *Hier / Aujourd'hui / Demain* pour compléter ou corriger un oubli à tout moment.
+- **Suivi de traitement optionnel** (activable globalement ou sur une plage de dates) : 1 ou 2 prises/jour et **3 états** (*À faire / Pris / Non prévu* via le bouton *Pas prévu ce soir*). L'état *Non prévu* exclut la prise du total du jour sans casser la validation globale ni la série.
+- **Habitudes liées** : possibilité de lier une habitude du matin et une du soir (ex. douche matin / soir) pour ne la compter qu'une fois par jour ; cocher l'une passe automatiquement l'autre en état neutre.
+- **Période allégée** : programmation d'une plage de dates (*Du / Au*) pour mettre automatiquement en pause les habitudes marquées comme optionnelles (examens, déplacements, surcharge…).
+- **Log rapide du sommeil** en bas d'écran et rappel discret à l'approche d'un bilan.
 
-## Lancer et tester en local
+### Kill-List (objectifs binaires)
+- Catégories et objectifs entièrement éditables, réordonnables et pliables.
+- Filtres *Toutes / À faire / Faites*.
+- Micro-trackers chiffrés avec barre de progression, badge *Cible atteinte*, saisie directe ou ajustement incrémental (`+250` / `-100`).
+
+### Sommeil (cycles de 1h30)
+- **Calculateur de coucher** selon l'heure de réveil (2 raccourcis personnalisables + heure libre + marge d'endormissement réglable), affichant les cibles à **5 cycles (7h30)** et **6 cycles (9h00)**.
+- **Journal des nuits passées** (chaque nuit est rattachée au matin du réveil) : raccourcis `7h30+` / `6h`, durée libre ou calcul automatique *Coucher → Réveil*.
+
+### Historique
+- Heatmap sur **30 ou 90 jours** avec navigation dans les mois passés et détail au toucher.
+- Filtres *Global / Traitement / Hygiène / Sommeil* (adaptés aux options actives).
+- Distinction visuelle des jours *Non prévu*, séries en cours accompagnées du **record**, et graphique des 14 dernières nuits.
+
+### Bilans
+- Points de contrôle datés (*À venir / Fait*) avec trois champs libres (*Faits marquants*, *Points de blocage*, *Ajustement concret*).
+- Capture automatique des repères chiffrés du moment (taux sur 30 j, sommeil moyen, avancement Kill-List) lorsqu'un bilan est marqué *Fait*.
+
+### Réglages, synchronisation & PWA
+- **Compte & synchro** : connexion, création de compte, réinitialisation ou modification du mot de passe déjà intégrées, avec **fusion intelligente** en cas de modification hors-ligne sur deux appareils.
+- **Sauvegarde manuelle** : export et import complet au format JSON (fonctionne également sans compte).
+- **Mise à jour automatique** : vérification discrète des nouvelles versions à l'ouverture / reprise de l'application, rechargement automatique et affichage des notes de version (*Nouveautés*).
+
+---
+
+## Obtenir et installer l'application
+
+### Option 1 — Déployer sa propre copie (gratuit)
+
+Le dépôt inclut tout le nécessaire pour héberger une instance personnelle gratuitement :
+
+- **GitHub Pages** :
+  1. Forker (ou cloner) ce dépôt sur un compte GitHub.
+  2. Ouvrir **Settings → Pages** et choisir **Source : GitHub Actions**.
+  3. Le workflow fourni exécute les tests, compile l'application et publie automatiquement chaque mise à jour de `main`.
+- **Vercel** :
+  Importer le dépôt en sélectionnant le preset **Vite** (commande de build `npm run build`, dossier de sortie `dist`).
+
+### Option 2 — Lancer en local
+
+Prérequis : **Node.js 20+**
 
 ```bash
+git clone <url-du-depot>
+cd done
 npm install
-npm test          # tests unitaires Vitest
-npm run dev       # serveur local (http://localhost:5173)
-npm run build     # build de production dans dist/
-npm run preview
+npm test          # exécute la suite de tests Vitest
+npm run dev       # lance le serveur de développement
+npm run build     # génère le bundle de production dans dist/
+npm run preview   # prévisualise le build de production
 ```
 
-## Déployer gratuitement
+### Installer sur iPhone (PWA)
 
-- **GitHub Pages** : pousse sur `main`, puis active *Settings → Pages → Source : GitHub Actions*.
-  Le workflow `.github/workflows/deploy.yml` lance `npm test`, construit `dist/` et publie.
-  *(L'archive initiale v1.0 est conservée sur la branche `archive/v1` et le tag `v1.0-stable`.)*
-- **Vercel** : importe le dépôt avec le preset *Vite* (`npm run build`, dossier `dist`).
+Ouvrir l'application déployée dans **Safari** → toucher **Partager** → **Sur l'écran d'accueil**. L'application s'ouvre en plein écran et reste utilisable hors-ligne.
 
-## Activer la synchronisation par compte (Supabase, optionnel)
+> **Note sur la base de données** : la synchronisation par compte est déjà prête dans le code. Si vous déployez une instance séparée et souhaitez lui associer votre propre base Supabase (plutôt qu'un usage uniquement local avec export JSON), le schéma SQL (`supabase/schema.sql`) et le modèle de variables (`.env.example`) sont déjà en place (`VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`).
 
-Sans configuration, l'app reste 100 % locale. Pour activer le compte :
+---
 
-1. Crée un projet gratuit sur supabase.com, puis exécute `supabase/schema.sql` dans **SQL Editor**.
-2. **Authentication → Providers → Email** : activé.
-3. **Authentication → URL Configuration** : renseigne l'URL de ton site dans *Site URL* et *Redirect URLs*.
-4. Renseigne `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` :
-   - en local dans `.env.local` (voir `.env.example`, ignoré par Git),
-   - sur GitHub dans **Settings → Secrets and variables → Actions → Variables**.
+## Stack & Architecture
 
-## Installer sur iPhone
+| Couche | Choix technique |
+|---|---|
+| Interface | React 18, Vite 5, Tailwind CSS, Lucide React |
+| Persistance locale | `localStorage` avec validation/normalisation de schéma |
+| Compte & synchro | Supabase Auth + PostgreSQL (RLS) · approche *local-first* |
+| Tests & Qualité | Vitest, GitHub Actions, CodeQL, Dependabot |
 
-Ouvre le site dans Safari → **Partager** → **Sur l'écran d'accueil**. L'app fonctionne en plein écran et hors-ligne.
-
-## Architecture
-
-```
+```text
 src/
-  storage/    schéma, normalisation/rétrocompatibilité, adaptateur localStorage
-  sync/       client Supabase, contexte de synchro, fusion intelligente des conflits
-  state/      store React et actions
-  lib/        dates, heures, calcul des cycles, statistiques, notes de version
-  components/ layout, briques UI réutilisables, gestionnaire de mise à jour PWA
-  features/   today · killlist · sleep · history · reviews · settings
-tests/        tests unitaires Vitest (stats, schéma, fusion, sommeil)
+  storage/      schéma, validation et adaptateur localStorage
+  sync/         client Supabase, réconciliation et fusion des conflits
+  state/        store React et mutations
+  lib/          dates, heures, calcul des cycles, statistiques, changelog
+  components/   navigation responsive, UI réutilisable, mise à jour PWA
+  features/     today · killlist · sleep · history · reviews · settings
+tests/          tests unitaires (statistiques, schéma, fusion, sommeil)
+supabase/       schéma SQL idempotent et politiques RLS
 ```
+
+---
+
+## Sécurité, Qualité & Licence
+
+- **Sécurité** : analyse CodeQL automatique (`security-and-quality`), alertes et mises à jour Dependabot, détection de secrets activée. Voir [SECURITY.md](SECURITY.md) pour la politique de signalement.
+- **Contributions** : voir [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Licence** : distribué sous licence [MIT](LICENSE).
