@@ -28,17 +28,27 @@ export default function ReviewsScreen() {
     const kTotal = state.killlist.reduce((n, c) => n + c.items.length, 0);
     const kDone = state.killlist.reduce((n, c) => n + c.items.filter((i) => i.done).length, 0);
     const avg = sleepAverage(state, lastDays(today, 14));
+    const checkedIds = [];
+    const trackers = {};
+    for (const c of state.killlist) {
+      for (const it of c.items) {
+        if (it.done) checkedIds.push(it.id);
+        if (it.tracker) trackers[it.id] = it.tracker.current;
+      }
+    }
     return {
       date: today,
       floor30d: countValidated(state, today, 30, 'global'),
       sleepAvg14d: avg ? Math.round(avg) : null,
       killDone: kDone,
       killTotal: kTotal,
+      checkedIds,
+      trackers,
     };
   };
 
   const handleUpdate = (r, patch) => {
-    if (patch.status === 'done' && !r.snapshot) {
+    if (patch.status === 'done') {
       actions.updateReview(r.id, { ...patch, snapshot: buildSnapshot() });
     } else {
       actions.updateReview(r.id, patch);
@@ -105,6 +115,7 @@ export default function ReviewsScreen() {
               next={r.id === nextId}
               onEdit={() => setTarget(r)}
               onUpdate={(patch) => handleUpdate(r, patch)}
+              onRefreshSnapshot={() => actions.updateReview(r.id, { snapshot: buildSnapshot() })}
               onPrepareAi={() => openAi(r)}
             />
           ))}
@@ -117,8 +128,9 @@ export default function ReviewsScreen() {
         {aiReport && (
           <>
             <p className="text-xs text-mute leading-relaxed">
-              Données calculées du {formatShort(aiReport.startKey)} au {formatShort(aiReport.endKey)}. Copie ce résumé et
-              colle-le dans l'IA de ton choix pour en discuter et préparer ton bilan.
+              Données calculées du {formatShort(aiReport.startKey)} au {formatShort(aiReport.endKey)}
+              {aiReport.excludesToday ? ' (journée en cours exclue des stats)' : ''}. Copie ce résumé et colle-le dans
+              l'IA de ton choix pour en discuter et préparer ton bilan.
             </p>
             <textarea
               readOnly

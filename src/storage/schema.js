@@ -89,12 +89,21 @@ function normCategory(c) {
 
 function normSnapshot(snap) {
   if (!isObj(snap)) return null;
+  const trackers = {};
+  if (isObj(snap.trackers)) {
+    for (const [k, v] of Object.entries(snap.trackers)) {
+      const n = num(v);
+      if (n !== null) trackers[String(k)] = n;
+    }
+  }
   return {
     date: KEY.test(snap.date) ? snap.date : '',
     floor30d: num(snap.floor30d),
     sleepAvg14d: num(snap.sleepAvg14d),
     killDone: num(snap.killDone),
     killTotal: num(snap.killTotal),
+    checkedIds: arr(snap.checkedIds).map(String),
+    trackers,
   };
 }
 
@@ -105,6 +114,7 @@ function normReview(r) {
     date: KEY.test(r.date) ? r.date : '',
     title: str(r.title, 'Bilan'),
     subtitle: str(r.subtitle),
+    context: str(r.context),
     status: r.status === 'done' ? 'done' : 'upcoming',
     highlights: str(r.highlights),
     blockers: str(r.blockers),

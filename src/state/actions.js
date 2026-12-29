@@ -191,9 +191,11 @@ export function createActions(update) {
           id: uid('r'),
           status: 'upcoming',
           subtitle: '',
+          context: '',
           highlights: '',
           blockers: '',
           adjustment: '',
+          snapshot: null,
           ...review,
         });
       }),

@@ -44,6 +44,7 @@ export function mergeStates(local, remote) {
     return {
       ...r,
       status: r.status === 'done' || other.status === 'done' ? 'done' : 'upcoming',
+      context: r.context || other.context,
       highlights: r.highlights || other.highlights,
       blockers: r.blockers || other.blockers,
       adjustment: r.adjustment || other.adjustment,

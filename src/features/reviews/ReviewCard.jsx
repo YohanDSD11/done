@@ -1,16 +1,22 @@
 import { useState } from 'react';
-import { Check, ChevronDown, FileText, Pencil } from 'lucide-react';
+import { Check, ChevronDown, FileText, Pencil, RefreshCw } from 'lucide-react';
 import { AutoTextarea } from '../../components/ui/kit.jsx';
 import { countdownLabel, formatShort } from '../../lib/dates.js';
 import { fmtDuration } from '../../lib/time.js';
 
 const FIELDS = [
-  { key: 'highlights', label: 'Faits marquants', placeholder: 'Ce qui s’est passé de notable…' },
-  { key: 'blockers', label: 'Points de blocage', placeholder: 'Ce qui a coincé…' },
-  { key: 'adjustment', label: 'Ajustement concret', placeholder: 'Une action précise pour la suite…' },
+  {
+    key: 'context',
+    label: 'Contexte de la période (facultatif)',
+    placeholder: 'Ex. vacances, examens, contretemps, semaine chargée…',
+    minRows: 2,
+  },
+  { key: 'highlights', label: 'Faits marquants', placeholder: 'Ce qui s’est passé de notable…', minRows: 3 },
+  { key: 'blockers', label: 'Points de blocage', placeholder: 'Ce qui a coincé…', minRows: 3 },
+  { key: 'adjustment', label: 'Ajustement concret', placeholder: 'Une action précise pour la suite…', minRows: 3 },
 ];
 
-export default function ReviewCard({ review, today, next, onEdit, onUpdate, onPrepareAi }) {
+export default function ReviewCard({ review, today, next, onEdit, onUpdate, onRefreshSnapshot, onPrepareAi }) {
   const [open, setOpen] = useState(next);
   const done = review.status === 'done';
   const snap = review.snapshot;
@@ -53,9 +59,20 @@ export default function ReviewCard({ review, today, next, onEdit, onUpdate, onPr
         <div className="px-4 pb-4 pt-1 space-y-3.5 border-t border-line animate-fade">
           {snap && (
             <div className="pt-3">
-              <p className="text-[11px] text-mute mb-1.5">
-                Repères au {snap.date ? formatShort(snap.date) : 'moment du bilan'}
-              </p>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <p className="text-[11px] text-mute">
+                  Repères au {snap.date ? formatShort(snap.date) : 'moment du bilan'}
+                </p>
+                {done && onRefreshSnapshot && (
+                  <button
+                    type="button"
+                    onClick={onRefreshSnapshot}
+                    className="inline-flex items-center gap-1 text-[11px] text-mute hover:text-ink"
+                  >
+                    <RefreshCw size={11} /> Actualiser
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-2 text-center tabular-nums">
                 <div className="rounded-xl bg-canvas border border-line px-2 py-2">
                   <p className="text-[10.5px] text-mute">Plancher 30 j</p>
@@ -80,8 +97,9 @@ export default function ReviewCard({ review, today, next, onEdit, onUpdate, onPr
             <label key={f.key} className="block pt-3">
               <span className="label">{f.label}</span>
               <AutoTextarea
-                value={review[f.key]}
+                value={review[f.key] ?? ''}
                 placeholder={f.placeholder}
+                minRows={f.minRows}
                 onChange={(v) => onUpdate({ [f.key]: v })}
               />
             </label>

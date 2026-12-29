@@ -1,8 +1,17 @@
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.5.0';
 
 const SEEN_KEY = 'done.seenVersion';
 
 export const CHANGELOG = [
+  {
+    version: '1.5.0',
+    title: 'Nouveautés · v1.5',
+    items: [
+      'Export bilan amélioré pour l’IA : exclut la journée en cours non terminée, regroupe la douche matin/soir, affiche le contexte de la période, le mode, les séries, les habitudes clés de rythme, la marge d’endormissement et le résumé par catégorie Kill-List.',
+      'Snapshots & deltas Kill-List : enregistre les valeurs de chaque compteur au moment où un bilan est passé en « Fait » (actualisable), et affiche automatiquement les variations (Δ) dans le bilan suivant.',
+      'Champ « Contexte de la période » ajouté dans chaque fiche bilan.',
+    ],
+  },
   {
     version: '1.4.0',
     title: 'Nouveautés · v1.4',

@@ -39,9 +39,9 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 - Distinction visuelle des jours *Non prévu*, séries en cours accompagnées du **record**, et graphique interactif des 14 dernières nuits avec **durée moyenne, coucher moyen et réveil moyen** (calcul circulaire autour de minuit) et modification directe au toucher.
 
 ### Bilans
-- Points de contrôle datés (*À venir / Fait*) avec trois champs libres (*Faits marquants*, *Points de blocage*, *Ajustement concret*).
-- Capture automatique des repères chiffrés du moment (taux sur 30 j, sommeil moyen, avancement Kill-List) lorsqu'un bilan est marqué *Fait*.
-- **Synthèse prête pour l'IA** (*Préparer pour l'IA*) : génère un résumé factuel et structuré sur toute la période écoulée depuis le bilan précédent (régularité du plancher, habitudes les moins constantes, sommeil, objectifs chiffrés et ajustement précédent), copiable ou partageable en un geste pour en discuter avec une IA.
+- Points de contrôle datés (*À venir / Fait*) avec champ optionnel **Contexte de la période** et trois rubriques libres (*Faits marquants*, *Points de blocage*, *Ajustement concret*).
+- Capture automatique d'un snapshot léger (taux sur 30 j, sommeil moyen, progression Kill-List, valeurs des trackers et cases cochées) lorsqu'un bilan est marqué *Fait*, actualisable à tout moment.
+- **Synthèse prête pour l'IA** (*Préparer pour l'IA*) : génère un résumé factuel sur les jours terminés depuis le bilan précédent (exclusion de la journée en cours non finie, habitudes liées regroupées, mode, séries, habitudes clés de rythme, marge d'endormissement précisée, bilan par catégorie et **deltas Δ** depuis le relevé précédent), copiable ou partageable en un geste.
 
 ### Réglages, synchronisation & PWA
 - **Compte & synchro** : connexion, création de compte, réinitialisation ou modification du mot de passe déjà intégrées, avec **fusion intelligente** en cas de modification hors-ligne sur deux appareils.

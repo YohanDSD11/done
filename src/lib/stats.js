@@ -191,4 +191,14 @@ export function trackerRatio(t) {
   return Math.min(1, Math.max(0, (t.current - t.start) / span));
 }
 
+/**
+ * Pourcentage entier 0..100 si la valeur de départ est exploitable, sinon null
+ * (ex. cible === départ ou poids/charge laissé à 0 kg sans valeur de départ réelle).
+ */
+export function trackerPercent(t) {
+  if (!t || t.target === t.start) return null;
+  if (t.start === 0 && t.unit?.trim().toLowerCase() === 'kg') return null;
+  return Math.round(trackerRatio(t) * 100);
+}
+
 export { toKey };
