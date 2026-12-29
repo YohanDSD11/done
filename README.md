@@ -22,7 +22,7 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 - **Suivi de traitement optionnel** (activable globalement ou sur une plage de dates) : 1 ou 2 prises/jour et **3 états** (*À faire / Pris / Non prévu* via le bouton *Pas prévu ce soir*). L'état *Non prévu* exclut la prise du total du jour sans casser la validation globale ni la série.
 - **Habitudes liées** : possibilité de lier une habitude du matin et une du soir (ex. douche matin / soir) pour ne la compter qu'une fois par jour ; cocher l'une passe automatiquement l'autre en état neutre.
 - **Période allégée** : programmation d'une plage de dates (*Du / Au*) pour mettre automatiquement en pause les habitudes marquées comme optionnelles (examens, déplacements, surcharge…).
-- **Log rapide du sommeil** en bas d'écran et rappel discret à l'approche d'un bilan.
+- **Log rapide du sommeil** en bas d'écran (avec ajout/modification de n'importe quelle nuit passée) et rappel discret à l'approche d'un bilan.
 
 ### Kill-List (objectifs binaires)
 - Catégories et objectifs entièrement éditables, réordonnables et pliables.
@@ -30,17 +30,18 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 - Micro-trackers chiffrés avec barre de progression, badge *Cible atteinte*, saisie directe ou ajustement incrémental (`+250` / `-100`).
 
 ### Sommeil (cycles de 1h30)
-- **Calculateur de coucher** selon l'heure de réveil (2 raccourcis personnalisables + heure libre + marge d'endormissement réglable), affichant les cibles à **5 cycles (7h30)** et **6 cycles (9h00)**.
-- **Journal des nuits passées** (chaque nuit est rattachée au matin du réveil) : raccourcis `7h30+` / `6h`, durée libre ou calcul automatique *Coucher → Réveil*.
+- **Calculateur de coucher par soir** selon l'heure de réveil (2 raccourcis personnalisables + heure libre + marge d'endormissement réglable), affichant les cibles à **5 cycles (7h30)** et **6 cycles (9h00)**. Simuler une heure ne modifie pas les autres jours : la cible s'enregistre indépendamment pour le soir choisi (*Ce soir*, *Demain soir*…).
+- **Journal complet des nuits passées** (chaque nuit est classée au matin du réveil, avec raccourcis rapides vers les nuits oubliées) : enregistre le réveil, la durée et la marge d'endormissement pour calculer l'heure de coucher, ou saisit directement *Coucher → Réveil*.
 
 ### Historique
 - Heatmap sur **30 ou 90 jours** avec navigation dans les mois passés et détail au toucher.
 - Filtres *Global / Traitement / Hygiène / Sommeil* (adaptés aux options actives).
-- Distinction visuelle des jours *Non prévu*, séries en cours accompagnées du **record**, et graphique des 14 dernières nuits.
+- Distinction visuelle des jours *Non prévu*, séries en cours accompagnées du **record**, et graphique interactif des 14 dernières nuits avec **durée moyenne, coucher moyen et réveil moyen** (calcul circulaire autour de minuit) et modification directe au toucher.
 
 ### Bilans
 - Points de contrôle datés (*À venir / Fait*) avec trois champs libres (*Faits marquants*, *Points de blocage*, *Ajustement concret*).
 - Capture automatique des repères chiffrés du moment (taux sur 30 j, sommeil moyen, avancement Kill-List) lorsqu'un bilan est marqué *Fait*.
+- **Synthèse prête pour l'IA** (*Préparer pour l'IA*) : génère un résumé factuel et structuré sur toute la période écoulée depuis le bilan précédent (régularité du plancher, habitudes les moins constantes, sommeil, objectifs chiffrés et ajustement précédent), copiable ou partageable en un geste pour en discuter avec une IA.
 
 ### Réglages, synchronisation & PWA
 - **Compte & synchro** : connexion, création de compte, réinitialisation ou modification du mot de passe déjà intégrées, avec **fusion intelligente** en cas de modification hors-ligne sur deux appareils.

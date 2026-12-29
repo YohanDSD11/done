@@ -1,8 +1,15 @@
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.3.0';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.4.0';
 
 const SEEN_KEY = 'done.seenVersion';
 
 export const CHANGELOG = [
+  {
+    version: '1.4.0',
+    title: 'Nouveautés · v1.4',
+    items: [
+      'Bilans : nouveau bouton « Préparer pour l’IA » qui compile automatiquement les chiffres de ta période (plancher, habitudes les moins régulières, sommeil, Kill-List et ajustement précédent) en un résumé prêt à copier pour en discuter avec une IA.',
+    ],
+  },
   {
     version: '1.3.0',
     title: 'Nouveautés · v1.3',

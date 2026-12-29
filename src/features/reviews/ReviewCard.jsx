@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, ChevronDown, Pencil } from 'lucide-react';
+import { Check, ChevronDown, FileText, Pencil } from 'lucide-react';
 import { AutoTextarea } from '../../components/ui/kit.jsx';
 import { countdownLabel, formatShort } from '../../lib/dates.js';
 import { fmtDuration } from '../../lib/time.js';
@@ -10,7 +10,7 @@ const FIELDS = [
   { key: 'adjustment', label: 'Ajustement concret', placeholder: 'Une action précise pour la suite…' },
 ];
 
-export default function ReviewCard({ review, today, next, onEdit, onUpdate }) {
+export default function ReviewCard({ review, today, next, onEdit, onUpdate, onPrepareAi }) {
   const [open, setOpen] = useState(next);
   const done = review.status === 'done';
   const snap = review.snapshot;
@@ -86,9 +86,18 @@ export default function ReviewCard({ review, today, next, onEdit, onUpdate }) {
               />
             </label>
           ))}
-          <button className="inline-flex items-center gap-1.5 text-xs text-mute hover:text-ink" onClick={onEdit}>
-            <Pencil size={13} /> Modifier la date / le titre
-          </button>
+          <div className="flex items-center justify-between gap-3 pt-1">
+            <button className="inline-flex items-center gap-1.5 text-xs text-mute hover:text-ink" onClick={onEdit}>
+              <Pencil size={13} /> Modifier la date / le titre
+            </button>
+            <button
+              type="button"
+              onClick={onPrepareAi}
+              className="inline-flex items-center gap-1.5 text-xs text-amber hover:text-amber/80"
+            >
+              <FileText size={13} /> Préparer pour l'IA
+            </button>
+          </div>
         </div>
       )}
     </article>
