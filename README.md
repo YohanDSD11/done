@@ -20,7 +20,7 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 - **Blocs structurés** : *Matin*, *Soir* (plancher quotidien), *Objectifs de la semaine* et *Bonus / Rythme* (hors décompte du taux).
 - **Fréquences flexibles** :
   - **Quotidienne** : présente chaque jour dans son bloc.
-  - **Hebdomadaire (`X fois / semaine`)** : évaluée du lundi au dimanche, avec suivi en points `L M M J V S D`, sans impacter le score quotidien ni casser les séries.
+  - **Hebdomadaire (`X fois / semaine`)** : évaluée du lundi au dimanche, avec choix entre objectif minimum (`min. X/sem.`, dépassement autorisé) ou plafond strict (`max. X/sem.`, ajout bloqué une fois la limite atteinte), sans impacter le score quotidien.
   - **Tous les `N` jours** : en *calendrier fixe* ou *après validation* (`J+N`), incluse dans le score uniquement les jours d'échéance et consultable les autres jours dans *Hors planning aujourd'hui*.
 - **Confirmation sobre à 100 %** : légère onde ambre → vert sur la jauge et micro-particules discrètes (respectant `prefers-reduced-motion`) au moment exact où le plancher quotidien est validé.
 - **Rattrapage sans friction** : navigation *Hier / Aujourd'hui / Demain* pour compléter ou corriger un oubli à tout moment.

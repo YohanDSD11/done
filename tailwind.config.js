@@ -51,9 +51,9 @@ export default {
       animation: {
         fade: 'fade 180ms ease-out',
         sheet: 'sheet 220ms cubic-bezier(0.22, 1, 0.36, 1)',
-        sweep: 'sweep 750ms ease-out forwards',
+        sweep: 'sweep 750ms ease-out',
         'glow-card': 'glowCard 850ms ease-out',
-        particle: 'particle 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        particle: 'particle 780ms cubic-bezier(0.16, 1, 0.3, 1)',
       },
     },
   },

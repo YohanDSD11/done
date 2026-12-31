@@ -162,6 +162,14 @@ describe('buildReviewReport (export bilan amélioré)', () => {
       weeklyTarget: 2,
     });
     act.addHabit({
+      id: 'w2',
+      block: 'bonus',
+      label: 'Soin plafonné',
+      frequency: 'weekly',
+      weeklyTarget: 2,
+      allowOverTarget: false,
+    });
+    act.addHabit({
       id: 'i1',
       block: 'bonus',
       label: 'Soin 1j/2',
@@ -172,15 +180,21 @@ describe('buildReviewReport (export bilan amélioré)', () => {
     });
     act.addReview({ id: 'r1', date: '2026-12-28', title: 'Bilan test', status: 'upcoming' });
 
-    // 21 déc (due pour i1) + 23 déc (due pour i1) + 2 checks hebdo
+    // 21 déc (due pour i1) + 2 checks hebdo min + 2 checks hebdo max (sem. précédente + sem. en cours)
     act.toggleHabit('2026-12-21', 'i1');
     act.toggleHabit('2026-12-21', 'w1');
     act.toggleHabit('2026-12-24', 'w1');
+    act.toggleHabit('2026-12-22', 'w2');
+    act.toggleHabit('2026-12-25', 'w2');
+    act.toggleHabit('2026-12-28', 'w2');
+    act.toggleHabit('2026-12-29', 'w2');
 
-    const { text } = buildReviewReport(st, st.reviews[0], st.reviews, '2026-12-28');
-    // Du 21 au 27 déc : i1 est due 21, 23, 25, 27 = 4 jours, cochée 1 fois -> 1/4 j
+    const { text } = buildReviewReport(st, st.reviews[0], st.reviews, '2026-12-29');
+    // Du 21 au 28 déc : i1 est due 21, 23, 25, 27 = 4 jours, cochée 1 fois -> 1/4 j
     expect(text).toContain('Soin 1j/2 : 1/4 j (25 %)');
     expect(text).toContain('Séance hebdo : ');
     expect(text).toContain('1/1 sem. validées');
+    expect(text).toContain('Soin plafonné : 2/2 · max. respecté cette sem.');
+    expect(text).toContain('2/2 sem. max. respecté');
   });
 });

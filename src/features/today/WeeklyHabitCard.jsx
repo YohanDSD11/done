@@ -18,52 +18,127 @@ export default function WeeklyHabitCard({
   canUp,
   canDown,
 }) {
-  const { days, checks, count, target, validated } = progress;
+  const { days, checks, count, target, allowOverTarget, capped, validated } = progress;
   const [glow, setGlow] = useState(false);
   const prevRef = useRef({ id: habit.id, date, count });
+  const armedRef = useRef(null);
+  const timerRef = useRef(null);
+
+  const clearGlow = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setGlow(false);
+  };
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') clearGlow();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    clearGlow();
+    armedRef.current = null;
+    prevRef.current = { id: habit.id, date, count };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [habit.id, date]);
 
   useEffect(() => {
     const prev = prevRef.current;
-    const sameContext = prev.id === habit.id && prev.date === date;
-    const crossedQuota = sameContext && prev.count < target && count >= target;
+    const armed = armedRef.current;
+    armedRef.current = null;
     prevRef.current = { id: habit.id, date, count };
 
-    if (!crossedQuota) return;
+    if (!validated) {
+      clearGlow();
+      return;
+    }
+
+    const fromUserCheck =
+      armed &&
+      armed.id === habit.id &&
+      armed.date === date &&
+      prev.id === habit.id &&
+      prev.date === date &&
+      prev.count < target &&
+      count > prev.count;
+
+    if (!fromUserCheck) return;
+
+    clearGlow();
     setGlow(true);
     navigator.vibrate?.(10);
-    const t = setTimeout(() => setGlow(false), 900);
-    return () => clearTimeout(t);
-  }, [habit.id, date, count, target]);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      setGlow(false);
+    }, 900);
+  }, [habit.id, date, count, target, validated]);
+
+  const blockedByCap = !editing && !doneToday && capped;
+  const canToggle = !editing && !blockedByCap;
+  const overCap = !allowOverTarget && count > target;
+  const showGlow = glow && validated;
+  const modeHint = allowOverTarget ? `min. ${target}/sem.` : `max. ${target}/sem.`;
+
+  const handleToggleClick = () => {
+    if (!canToggle) return;
+    if (!doneToday) {
+      armedRef.current = { id: habit.id, date, count };
+    } else {
+      armedRef.current = null;
+    }
+    onToggle();
+  };
 
   return (
     <div
-      className={`card px-4 py-3.5 transition-all duration-150 ${
-        validated ? 'border-moss/40' : ''
-      } ${glow ? 'animate-glow-card' : ''} ${editing && hidden ? 'opacity-50' : ''}`}
+      className={`card px-4 py-3.5 transition-colors duration-150 ${
+        validated ? 'border-moss/40' : overCap ? 'border-amber/40' : ''
+      } ${showGlow ? 'animate-glow-card' : ''} ${editing && hidden ? 'opacity-50' : ''}`}
     >
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
-          onClick={editing ? undefined : onToggle}
-          disabled={editing}
-          className="flex items-start gap-3 min-w-0 flex-1 text-left"
+          onClick={handleToggleClick}
+          disabled={!canToggle}
+          className={`flex items-start gap-3 min-w-0 flex-1 text-left ${
+            blockedByCap ? 'cursor-not-allowed' : ''
+          }`}
           aria-pressed={doneToday}
+          aria-disabled={!canToggle}
         >
           <span
             className={`mt-0.5 h-6 w-6 rounded-full border shrink-0 flex items-center justify-center transition-colors duration-150 ${
               doneToday
                 ? 'bg-moss border-moss text-ink'
-                : 'border-mute/50 hover:border-ink text-transparent'
+                : blockedByCap
+                  ? 'border-line/70 bg-canvas/50 opacity-40 text-transparent'
+                  : 'border-mute/50 hover:border-ink text-transparent'
             }`}
           >
             <Check size={14} strokeWidth={2.5} />
           </span>
           <span className="min-w-0">
             <span className="flex items-center gap-2 flex-wrap">
-              <span className="text-[15px] font-medium text-ink">{habit.label}</span>
+              <span className={`text-[15px] font-medium ${blockedByCap ? 'text-mute' : 'text-ink'}`}>
+                {habit.label}
+              </span>
+              <span className="text-[11px] text-mute tabular-nums">{modeHint}</span>
               {validated && (
                 <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-moss/25 text-moss-soft font-medium">
                   Validé
+                </span>
+              )}
+              {blockedByCap && (
+                <span className="text-[10.5px] text-mute tabular-nums">
+                  Max atteint ({count}/{target})
                 </span>
               )}
               {editing && hidden && <span className="text-[11px] text-amber">en pause</span>}
@@ -76,7 +151,7 @@ export default function WeeklyHabitCard({
           <EditControls onUp={onUp} onDown={onDown} onEdit={onEdit} canUp={canUp} canDown={canDown} />
         ) : (
           <span className="text-sm tabular-nums shrink-0 text-mute pt-0.5">
-            <span className={validated ? 'text-moss-soft font-semibold' : 'text-ink font-medium'}>
+            <span className={validated ? 'text-moss-soft font-semibold' : overCap ? 'text-amber font-medium' : 'text-ink font-medium'}>
               {count}
             </span>
             /{target}

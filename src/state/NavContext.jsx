@@ -3,7 +3,7 @@ import { todayKey } from '../lib/dates.js';
 
 const NavContext = createContext(null);
 
-export const TABS = ['today', 'killlist', 'sleep', 'history', 'reviews', 'settings'];
+export const TABS = ['today', 'todo', 'killlist', 'sleep', 'history', 'reviews', 'settings'];
 
 /** Date du jour, rafraîchie quand l'app revient au premier plan (passage minuit). */
 export function useToday() {

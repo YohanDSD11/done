@@ -93,16 +93,20 @@ export const floorHabits = (state, date = todayKey()) =>
 export function weeklyProgress(state, habit, refDate = todayKey()) {
   const days = weekDaysMon(refDate);
   const target = Math.max(1, habit.weeklyTarget || 3);
+  const allowOverTarget = habit.allowOverTarget !== false;
   const checks = days.map((k) => (state.logs[k]?.done ?? []).includes(habit.id));
   const count = checks.filter(Boolean).length;
   const activeDays = days.filter((k) => !isHabitHidden(state.settings, habit, k)).length;
+  const validated = activeDays > 0 && (allowOverTarget ? count >= target : count === target);
   return {
     days,
     checks,
     count,
     target,
+    allowOverTarget,
     activeDays,
-    validated: activeDays > 0 && count >= target,
+    capped: !allowOverTarget && count >= target,
+    validated,
   };
 }
 

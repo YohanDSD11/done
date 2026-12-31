@@ -45,6 +45,7 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
       intervalDays: 2,
       repeatMode: 'fixed',
       ...habit,
+      allowOverTarget: habit.allowOverTarget !== false,
       anchorDate: habit.anchorDate || todayKey(),
     });
     const group = habitLinkGroup(habit);
@@ -83,6 +84,7 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
       ...rest,
       frequency: freq,
       weeklyTarget: Math.min(7, Math.max(1, Number(form.weeklyTarget) || 3)),
+      allowOverTarget: form.allowOverTarget !== false,
       intervalDays: Math.min(365, Math.max(2, Number(form.intervalDays) || 2)),
       repeatMode: form.repeatMode === 'after_completion' ? 'after_completion' : 'fixed',
       anchorDate: form.anchorDate || todayKey(),
@@ -126,31 +128,50 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
         </div>
 
         {freq === 'weekly' && (
-          <div className="rounded-xl bg-canvas border border-line p-3.5 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-sm text-ink">Objectif par semaine</p>
-              <p className="text-xs text-mute">Évalué du lundi au dimanche, hors score du jour</p>
+          <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm text-ink">Objectif par semaine</p>
+                <p className="text-xs text-mute">Évalué du lundi au dimanche, hors score du jour</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  className="icon-btn border border-line"
+                  onClick={() => set({ weeklyTarget: Math.max(1, (form.weeklyTarget || 3) - 1) })}
+                  aria-label="Moins 1 par semaine"
+                >
+                  <Minus size={15} />
+                </button>
+                <span className="w-12 text-center tabular-nums text-sm font-medium">
+                  {form.weeklyTarget}/7
+                </span>
+                <button
+                  type="button"
+                  className="icon-btn border border-line"
+                  onClick={() => set({ weeklyTarget: Math.min(7, (form.weeklyTarget || 3) + 1) })}
+                  aria-label="Plus 1 par semaine"
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                type="button"
-                className="icon-btn border border-line"
-                onClick={() => set({ weeklyTarget: Math.max(1, (form.weeklyTarget || 3) - 1) })}
-                aria-label="Moins 1 par semaine"
-              >
-                <Minus size={15} />
-              </button>
-              <span className="w-12 text-center tabular-nums text-sm font-medium">
-                {form.weeklyTarget}/7
-              </span>
-              <button
-                type="button"
-                className="icon-btn border border-line"
-                onClick={() => set({ weeklyTarget: Math.min(7, (form.weeklyTarget || 3) + 1) })}
-                aria-label="Plus 1 par semaine"
-              >
-                <Plus size={15} />
-              </button>
+
+            <div className="pt-2 border-t border-line">
+              <span className="label">Dépassement du quota</span>
+              <Segmented
+                value={form.allowOverTarget !== false}
+                onChange={(allowOverTarget) => set({ allowOverTarget })}
+                options={[
+                  { value: true, label: 'Autorisé (min.)' },
+                  { value: false, label: 'Plafonné (max.)' },
+                ]}
+              />
+              <p className="text-[11px] text-mute mt-1.5 leading-relaxed">
+                {form.allowOverTarget !== false
+                  ? `Objectif minimum : tu pourras continuer à cocher d'autres jours au-delà de ${form.weeklyTarget}/sem.`
+                  : `Plafond strict : ajout bloqué une fois ${form.weeklyTarget}/${form.weeklyTarget} atteint (décocher reste possible).`}
+              </p>
             </div>
           </div>
         )}

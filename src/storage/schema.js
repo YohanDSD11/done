@@ -71,6 +71,7 @@ function normHabit(h) {
     screens: !!h.screens,
     frequency,
     weeklyTarget: weeklyTarget === null ? 3 : Math.min(7, Math.max(1, Math.round(weeklyTarget))),
+    allowOverTarget: h.allowOverTarget !== false,
     intervalDays: intervalDays === null ? 2 : Math.min(365, Math.max(2, Math.round(intervalDays))),
     repeatMode: h.repeatMode === 'after_completion' ? 'after_completion' : 'fixed',
     anchorDate: KEY.test(h.anchorDate) ? h.anchorDate : '',

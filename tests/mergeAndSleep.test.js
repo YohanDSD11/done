@@ -21,7 +21,8 @@ describe('normalizeState (rétrocompatibilité)', () => {
       settings: { dosesPerDay: 2 },
       habits: [
         { id: 'h1', block: 'morning', label: 'Traitement', tag: 'treatment' },
-        { id: 'h2', block: 'bonus', label: 'Sport', sport: true },
+        { id: 'h2', block: 'bonus', label: 'Sport', sport: true, frequency: 'weekly', weeklyTarget: 3 },
+        { id: 'h3', block: 'bonus', label: 'Soin max', frequency: 'weekly', weeklyTarget: 2, allowOverTarget: false },
       ],
       logs: {
         '2026-12-28': { done: ['h1'], sleep: { minutes: 450, label: '7h30+' } },
@@ -35,6 +36,8 @@ describe('normalizeState (rétrocompatibilité)', () => {
     expect(s.settings.appleHealthSyncEnabled).toBe(false);
     expect(s.habits[0].frequency).toBe('daily');
     expect(s.habits[1].pauseable).toBe(true);
+    expect(s.habits[1].allowOverTarget).toBe(true);
+    expect(s.habits[2].allowOverTarget).toBe(false);
     expect(s.todos).toEqual([]);
     expect(s.logs['2026-12-28'].skipped).toEqual([]);
     expect(s.killlist[0].items[0].tracker.current).toBe(250);

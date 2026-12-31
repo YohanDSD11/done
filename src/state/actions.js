@@ -1,3 +1,4 @@
+import { weekDaysMon } from '../lib/dates.js';
 import { moveInArray, uid } from '../lib/utils.js';
 import { habitLinkGroup } from '../lib/stats.js';
 
@@ -24,11 +25,16 @@ export function createActions(update) {
         if (i >= 0) {
           log.done.splice(i, 1);
         } else {
+          const h = s.habits.find((x) => x.id === id);
+          if ((h?.frequency || 'daily') === 'weekly' && h.allowOverTarget === false) {
+            const weekCount = weekDaysMon(date).filter((k) => (s.logs[k]?.done ?? []).includes(id)).length;
+            const target = Math.max(1, h.weeklyTarget || 3);
+            if (weekCount >= target) return;
+          }
           log.done.push(id);
           const si = log.skipped.indexOf(id);
           if (si >= 0) log.skipped.splice(si, 1);
           // Fige la cible de ce soir lorsqu'on valide l'habitude liée au coucher, si aucune cible n'était encore posée.
-          const h = s.habits.find((x) => x.id === id);
           if (h?.screens && !log.bedPlan) {
             log.bedPlan = {
               wakeTime: s.settings.wakeTime,
@@ -71,6 +77,7 @@ export function createActions(update) {
             screens: false,
             frequency: 'daily',
             weeklyTarget: 3,
+            allowOverTarget: true,
             intervalDays: 2,
             repeatMode: 'fixed',
             anchorDate: '',
@@ -93,6 +100,7 @@ export function createActions(update) {
             screens: false,
             frequency: 'daily',
             weeklyTarget: 3,
+            allowOverTarget: true,
             intervalDays: 2,
             repeatMode: 'fixed',
             anchorDate: '',

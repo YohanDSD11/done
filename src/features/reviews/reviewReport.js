@@ -278,8 +278,15 @@ export function buildReviewReport(state, review, allReviews, today) {
     lines.push('- Objectifs hebdomadaires :');
     for (const { habit, summary } of weeklyStats) {
       const { current, validatedWeeks, totalWeeks } = summary;
-      const semLabel = `${current.count}/${current.target}${current.validated ? ' validé' : ''} cette sem.`;
-      const histLabel = totalWeeks > 0 ? ` · ${validatedWeeks}/${totalWeeks} sem. validées` : '';
+      const semLabel = current.allowOverTarget
+        ? `${current.count}/${current.target}${current.validated ? ' validé' : ''} cette sem.`
+        : current.count === current.target
+          ? `${current.count}/${current.target} · max. respecté cette sem.`
+          : current.count > current.target
+            ? `${current.count}/${current.target} · plafond dépassé cette sem.`
+            : `${current.count}/${current.target} (max. ${current.target}) cette sem.`;
+      const histSuffix = current.allowOverTarget ? 'sem. validées' : 'sem. max. respecté';
+      const histLabel = totalWeeks > 0 ? ` · ${validatedWeeks}/${totalWeeks} ${histSuffix}` : '';
       lines.push(`  - ${habit.label} : ${semLabel}${histLabel}`);
     }
   }

@@ -342,19 +342,24 @@ export default function HistoryScreen() {
             <div className="space-y-3">
               {weeklyHabits.map((h) => {
                 const ws = weeklySummary(state, h, first || today, today, today);
+                const { count, target, allowOverTarget, validated } = ws.current;
+                const modeLabel = allowOverTarget ? `min. ${target}` : `max. ${target}`;
+                const histSuffix = allowOverTarget ? 'sem. validées' : 'sem. max. respecté';
                 return (
                   <div key={h.id} className="space-y-1.5">
                     <div className="flex items-center justify-between gap-2 text-sm">
-                      <span className="truncate text-ink">{h.label}</span>
+                      <span className="truncate text-ink">
+                        {h.label} <span className="text-[11px] text-mute">({modeLabel})</span>
+                      </span>
                       <span className="text-xs text-mute tabular-nums shrink-0">
-                        <span className={ws.current.validated ? 'text-moss-soft font-medium' : 'text-ink'}>
-                          {ws.current.count}/{ws.current.target}
+                        <span className={validated ? 'text-moss-soft font-medium' : 'text-ink'}>
+                          {count}/{target}
                         </span>{' '}
-                        cette sem.
-                        {ws.totalWeeks > 0 && ` · ${ws.validatedWeeks}/${ws.totalWeeks} sem. validées`}
+                        {!allowOverTarget && count === target ? '· max. respecté' : 'cette sem.'}
+                        {ws.totalWeeks > 0 && ` · ${ws.validatedWeeks}/${ws.totalWeeks} ${histSuffix}`}
                       </span>
                     </div>
-                    <ProgressBar value={ws.current.count / ws.current.target} className="h-1" />
+                    <ProgressBar value={count / target} className="h-1" />
                   </div>
                 );
               })}

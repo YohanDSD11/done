@@ -137,6 +137,12 @@ describe('Fréquence hebdomadaire (lundi → dimanche)', () => {
     expect(wp.count).toBe(3);
     expect(wp.validated).toBe(true);
 
+    // Dépassement autorisé (min. 3) : 4/3 reste valide
+    actions.toggleHabit('2026-12-22', 'wsp');
+    wp = weeklyProgress(get(), get().habits.find((h) => h.id === 'wsp'), '2026-12-22');
+    expect(wp.count).toBe(4);
+    expect(wp.validated).toBe(true);
+
     const sum = weeklySummary(
       get(),
       get().habits.find((h) => h.id === 'wsp'),
@@ -146,6 +152,45 @@ describe('Fréquence hebdomadaire (lundi → dimanche)', () => {
     );
     expect(sum.validatedWeeks).toBe(1);
     expect(sum.totalWeeks).toBe(1);
+  });
+
+  it('applique un plafond strict quand allowOverTarget est false tout en laissant décocher', () => {
+    const { get, actions } = setupSample();
+    actions.addHabit({
+      id: 'wcap',
+      block: 'bonus',
+      label: 'Soin cuir chevelu',
+      frequency: 'weekly',
+      weeklyTarget: 2,
+      allowOverTarget: false,
+    });
+    const hab = () => get().habits.find((h) => h.id === 'wcap');
+
+    actions.toggleHabit('2026-12-21', 'wcap'); // lun 1/2
+    actions.toggleHabit('2026-12-24', 'wcap'); // jeu 2/2 -> plafond atteint
+    let wp = weeklyProgress(get(), hab(), '2026-12-24');
+    expect(wp.count).toBe(2);
+    expect(wp.capped).toBe(true);
+    expect(wp.validated).toBe(true);
+
+    // Tentative d'ajout un 3e jour : bloquée
+    actions.toggleHabit('2026-12-26', 'wcap');
+    expect(get().logs['2026-12-26']?.done ?? []).not.toContain('wcap');
+    expect(weeklyProgress(get(), hab(), '2026-12-26').count).toBe(2);
+
+    // Décocher jeudi (déjà coché) reste possible
+    actions.toggleHabit('2026-12-24', 'wcap');
+    wp = weeklyProgress(get(), hab(), '2026-12-24');
+    expect(wp.count).toBe(1);
+    expect(wp.capped).toBe(false);
+    expect(wp.validated).toBe(false);
+
+    // Puis recocher samedi -> 2/2 validé
+    actions.toggleHabit('2026-12-26', 'wcap');
+    wp = weeklyProgress(get(), hab(), '2026-12-26');
+    expect(wp.count).toBe(2);
+    expect(wp.capped).toBe(true);
+    expect(wp.validated).toBe(true);
   });
 });
 

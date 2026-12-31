@@ -99,18 +99,75 @@ export default function TodayScreen() {
   }, [date, sleepPrefill.bedTime, sleepPrefill.wakeTime]);
 
   const floorPrevRef = useRef({ date, nDone, total });
+  const floorArmedRef = useRef(null);
+  const celebrateTimerRef = useRef(null);
+
+  const stopFloorCelebration = () => {
+    if (celebrateTimerRef.current) {
+      clearTimeout(celebrateTimerRef.current);
+      celebrateTimerRef.current = null;
+    }
+    setCelebratingFloor(false);
+  };
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') stopFloorCelebration();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (celebrateTimerRef.current) clearTimeout(celebrateTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    stopFloorCelebration();
+    floorArmedRef.current = null;
+    floorPrevRef.current = { date, nDone, total };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [date]);
+
   useEffect(() => {
     const prev = floorPrevRef.current;
-    const sameDay = prev.date === date;
-    const completedNow = sameDay && prev.total > 0 && prev.nDone < prev.total && total > 0 && nDone === total;
+    const armed = floorArmedRef.current;
+    floorArmedRef.current = null;
     floorPrevRef.current = { date, nDone, total };
 
-    if (!completedNow) return;
+    if (total <= 0 || nDone < total) {
+      stopFloorCelebration();
+      return;
+    }
+
+    const fromUserFloorCheck =
+      armed &&
+      armed.date === date &&
+      prev.date === date &&
+      prev.total > 0 &&
+      prev.nDone < prev.total &&
+      nDone > prev.nDone;
+
+    if (!fromUserFloorCheck) return;
+
+    stopFloorCelebration();
     setCelebratingFloor(true);
     navigator.vibrate?.(15);
-    const t = setTimeout(() => setCelebratingFloor(false), 900);
-    return () => clearTimeout(t);
+    celebrateTimerRef.current = setTimeout(() => {
+      celebrateTimerRef.current = null;
+      setCelebratingFloor(false);
+    }, 900);
   }, [date, nDone, total]);
+
+  const handleToggleHabit = (h) => {
+    const isFloorCheck =
+      h.block !== 'bonus' &&
+      habitFrequency(h) !== 'weekly' &&
+      !done.has(h.id);
+    floorArmedRef.current = isFloorCheck ? { date, prevDone: nDone, prevTotal: total } : null;
+    actions.toggleHabit(date, h.id);
+  };
+
+  const showFloorGlow = celebratingFloor && total > 0 && nDone === total;
 
   const quickSleepPreview =
     quickBed && quickWake
@@ -177,8 +234,11 @@ export default function TodayScreen() {
                   done={done.has(h.id)}
                   skipped={skipped.has(h.id)}
                   neutralReason={habitNeutralReason(h, activeFloor, done, skipped)}
-                  onToggle={() => actions.toggleHabit(date, h.id)}
-                  onToggleSkip={() => actions.toggleSkipHabit(date, h.id)}
+                  onToggle={() => handleToggleHabit(h)}
+                  onToggleSkip={() => {
+                    floorArmedRef.current = null;
+                    actions.toggleSkipHabit(date, h.id);
+                  }}
                   editing={editing}
                   hidden={isHabitHidden(settings, h, date)}
                   extra={extras.length ? extras.join(' · ') : null}
@@ -239,24 +299,24 @@ export default function TodayScreen() {
               <div className="flex items-center gap-2.5 text-sm text-mute ml-auto" aria-label="Taux de validation du jour">
                 <div
                   className={`relative h-1.5 w-16 rounded-full bg-line overflow-hidden transition-shadow duration-300 ${
-                    celebratingFloor ? 'shadow-[0_0_12px_rgba(125,179,156,0.55)]' : ''
+                    showFloorGlow ? 'shadow-[0_0_12px_rgba(125,179,156,0.55)]' : ''
                   }`}
                 >
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${nDone === total ? 'bg-moss' : 'bg-amber'}`}
                     style={{ width: `${(nDone / total) * 100}%` }}
                   />
-                  {celebratingFloor && (
+                  {showFloorGlow && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-r from-amber/0 via-amber/80 to-moss-soft/80 animate-sweep"
+                      className="pointer-events-none absolute inset-0 opacity-0 bg-gradient-to-r from-amber/0 via-amber/80 to-moss-soft/80 animate-sweep"
                     />
                   )}
                 </div>
 
                 <span
                   className={`relative inline-flex items-center tabular-nums px-1.5 py-0.5 rounded-md transition-colors duration-300 ${
-                    celebratingFloor ? 'bg-moss/25 ring-1 ring-moss-soft/45' : ''
+                    showFloorGlow ? 'bg-moss/25 ring-1 ring-moss-soft/45' : ''
                   }`}
                 >
                   <span className={nDone === total ? 'text-moss-soft font-semibold' : 'text-ink font-medium'}>
@@ -264,13 +324,13 @@ export default function TodayScreen() {
                   </span>
                   <span>/{total}</span>
 
-                  {celebratingFloor &&
+                  {showFloorGlow &&
                     PARTICLES.map((p, idx) => (
                       <span
                         key={idx}
                         aria-hidden="true"
                         style={{ '--tx': p.tx, '--ty': p.ty }}
-                        className={`pointer-events-none absolute left-1/2 top-1/2 -ml-0.5 -mt-0.5 h-1.5 w-1.5 rounded-full animate-particle ${p.cls}`}
+                        className={`pointer-events-none absolute left-1/2 top-1/2 -ml-0.5 -mt-0.5 h-1.5 w-1.5 rounded-full opacity-0 animate-particle ${p.cls}`}
                       />
                     ))}
                 </span>
@@ -346,7 +406,11 @@ export default function TodayScreen() {
                     />
                   ))}
                   {editing && (
-                    <AddButton onClick={() => setSheetHabit({ block: 'bonus', frequency: 'weekly', weeklyTarget: 3 })}>
+                    <AddButton
+                      onClick={() =>
+                        setSheetHabit({ block: 'bonus', frequency: 'weekly', weeklyTarget: 3, allowOverTarget: true })
+                      }
+                    >
                       Ajouter un objectif hebdo
                     </AddButton>
                   )}
@@ -392,7 +456,7 @@ export default function TodayScreen() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => actions.toggleHabit(date, h.id)}
+                        onClick={() => handleToggleHabit(h)}
                         className="btn btn-sm h-8 px-2.5 text-xs shrink-0"
                       >
                         Anticiper
