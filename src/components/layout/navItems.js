@@ -1,7 +1,8 @@
-import { CalendarCheck, LayoutGrid, Moon, NotebookPen, Settings, Target } from 'lucide-react';
+import { CalendarCheck, LayoutGrid, ListTodo, Moon, NotebookPen, Settings, Target } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { id: 'today', label: "Aujourd'hui", short: "Aujourd'hui", icon: CalendarCheck },
+  { id: 'todo', label: 'To-Do', short: 'To-Do', icon: ListTodo },
   { id: 'killlist', label: 'Kill-List', short: 'Kill-List', icon: Target },
   { id: 'sleep', label: 'Sommeil', short: 'Sommeil', icon: Moon },
   { id: 'history', label: 'Historique', short: 'Historique', icon: LayoutGrid },

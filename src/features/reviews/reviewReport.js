@@ -1,15 +1,17 @@
 import { addDays, formatShort } from '../../lib/dates.js';
-import { SLEEP_GOAL_MIN, avgClockMinutes } from '../../lib/sleep.js';
+import { SLEEP_GOAL_MIN, avgClockMinutes, sleepMethodNote } from '../../lib/sleep.js';
 import {
   dayValue,
   firstLogKey,
   floorHabits,
+  habitFrequency,
   habitLinkGroup,
-  isHabitHidden,
+  isHabitDueOn,
   isNeutralDay,
   isReducedActive,
   streak,
   trackerPercent,
+  weeklySummary,
 } from '../../lib/stats.js';
 import { fmtClock, fmtDuration, fmtValue, hmToLabel } from '../../lib/time.js';
 
@@ -85,7 +87,7 @@ export function buildReviewReport(state, review, allReviews, today) {
   // Régularité par unité de plancher (les paires liées comme Douche matin/soir sont fusionnées)
   const floorUnits = new Map();
   for (const h of state.habits) {
-    if (h.block === 'bonus') continue;
+    if (h.block === 'bonus' || habitFrequency(h) === 'weekly') continue;
     const group = habitLinkGroup(h);
     const unitKey = group ? `group:${group}` : `habit:${h.id}`;
     if (!floorUnits.has(unitKey)) {
@@ -148,17 +150,24 @@ export function buildReviewReport(state, review, allReviews, today) {
   );
 
   const bonusStats = state.habits
-    .filter((h) => h.block === 'bonus')
+    .filter((h) => h.block === 'bonus' && habitFrequency(h) !== 'weekly')
     .map((h) => {
       let total = 0;
       let done = 0;
       for (const k of statsKeys) {
-        if (isHabitHidden(state.settings, h, k)) continue;
+        if (!isHabitDueOn(state, h, k)) continue;
         total++;
         if ((state.logs[k]?.done ?? []).includes(h.id)) done++;
       }
       return { habit: h, done, total };
     });
+
+  const weeklyStats = state.habits
+    .filter((h) => habitFrequency(h) === 'weekly')
+    .map((h) => ({
+      habit: h,
+      summary: weeklySummary(state, h, displayStart, displayEnd, today),
+    }));
 
   // Sommeil sur les jours terminés
   const sleeps = statsKeys.map((k) => state.logs[k]?.sleep).filter(Boolean);
@@ -166,17 +175,7 @@ export function buildReviewReport(state, review, allReviews, today) {
   const avgDur = sleeps.length ? Math.round(sleeps.reduce((a, s) => a + s.minutes, 0) / sleeps.length) : null;
   const avgBed = avgClockMinutes(sleeps.map((s) => s.bedTime).filter(Boolean));
   const avgWake = avgClockMinutes(sleeps.map((s) => s.wakeTime).filter(Boolean));
-  const latencies = sleeps.map((s) => s.latencyMin).filter((v) => typeof v === 'number');
-  let latencyNote = 'durée de sommeil déclarée';
-  if (latencies.length > 0) {
-    const unique = new Set(latencies);
-    const lat =
-      unique.size === 1 ? latencies[0] : Math.round(latencies.reduce((a, b) => a + b, 0) / latencies.length);
-    latencyNote =
-      unique.size === 1
-        ? `marge d'endormissement de ${lat} min déduite`
-        : `marge d'endormissement moyenne de ${lat} min déduite`;
-  }
+  const latencyNote = sleepMethodNote(sleeps);
 
   // Kill-List + résumé par catégorie + deltas depuis le bilan précédent
   const kTotal = state.killlist.reduce((n, c) => n + c.items.length, 0);
@@ -275,6 +274,15 @@ export function buildReviewReport(state, review, allReviews, today) {
     lines.push('- Habitudes clés de rythme :');
     lines.push(...rhythmLines);
   }
+  if (weeklyStats.length > 0) {
+    lines.push('- Objectifs hebdomadaires :');
+    for (const { habit, summary } of weeklyStats) {
+      const { current, validatedWeeks, totalWeeks } = summary;
+      const semLabel = `${current.count}/${current.target}${current.validated ? ' validé' : ''} cette sem.`;
+      const histLabel = totalWeeks > 0 ? ` · ${validatedWeeks}/${totalWeeks} sem. validées` : '';
+      lines.push(`  - ${habit.label} : ${semLabel}${histLabel}`);
+    }
+  }
   lines.push('');
 
   lines.push('## Sommeil');
@@ -284,8 +292,8 @@ export function buildReviewReport(state, review, allReviews, today) {
     lines.push(`- Nuits enregistrées : ${sleeps.length}/${statsKeys.length} j`);
     lines.push(`- Objectif 7h30+ atteint : ${sleepOk}/${sleeps.length} nuits (${pct(sleepOk, sleeps.length)})`);
     lines.push(`- Durée moyenne : ${fmtDuration(avgDur)} (${latencyNote})`);
-    if (avgBed !== null) lines.push(`- Coucher moyen : ${fmtClock(avgBed)}`);
-    if (avgWake !== null) lines.push(`- Réveil moyen : ${fmtClock(avgWake)}`);
+    lines.push(`- Coucher moyen : ${avgBed !== null ? fmtClock(avgBed) : 'non renseigné'}`);
+    lines.push(`- Réveil moyen : ${avgWake !== null ? fmtClock(avgWake) : 'non renseigné'}`);
     const lastNight = sleeps[sleeps.length - 1];
     if (lastNight?.bedTime && lastNight?.wakeTime) {
       lines.push(

@@ -234,6 +234,20 @@ export default function SettingsScreen() {
         )}
       </Section>
 
+      <Section title="Sommeil & Apple Santé">
+        <Switch
+          checked={!!settings.appleHealthSyncEnabled}
+          onChange={(appleHealthSyncEnabled) => actions.updateSettings({ appleHealthSyncEnabled })}
+          label="Mode synchro Apple Santé"
+          description="Priorise les nuits importées sans déduire une deuxième fois la marge d'endormissement."
+        />
+        <p className="text-xs text-mute leading-relaxed pt-1">
+          {settings.appleHealthSyncEnabled
+            ? 'Aucune source Apple Santé connectée depuis ce navigateur web. Le modèle est prêt pour un pont externe ; la saisie et la correction manuelle restent disponibles à tout moment.'
+            : `Désactivé : les nuits saisies manuellement (coucher + réveil) déduisent toujours ta marge d'endormissement (${settings.latencyMin} min).`}
+        </p>
+      </Section>
+
       <Section title="Données">
         <p className="text-sm text-mute leading-relaxed">
           {sync.configured

@@ -69,6 +69,11 @@ export function createActions(update) {
             pauseable: false,
             secondDose: false,
             screens: false,
+            frequency: 'daily',
+            weeklyTarget: 3,
+            intervalDays: 2,
+            repeatMode: 'fixed',
+            anchorDate: '',
             ...habit,
           }),
       ),
@@ -86,6 +91,11 @@ export function createActions(update) {
             pauseable: false,
             secondDose: false,
             screens: false,
+            frequency: 'daily',
+            weeklyTarget: 3,
+            intervalDays: 2,
+            repeatMode: 'fixed',
+            anchorDate: '',
             ...data,
           };
           s.habits.push(h);
@@ -115,10 +125,17 @@ export function createActions(update) {
       update((s) => {
         const h = s.habits.find((x) => x.id === id);
         if (!h) return;
-        // Voisin dans le même bloc, pour que "monter/descendre" soit toujours visible.
+        const isWeekly = (x) => (x.frequency || 'daily') === 'weekly';
+        // Voisin dans la même section (hebdomadaire, ou même bloc quotidien).
         const idx = s.habits.indexOf(h);
         let j = idx + dir;
-        while (j >= 0 && j < s.habits.length && s.habits[j].block !== h.block) j += dir;
+        while (
+          j >= 0 &&
+          j < s.habits.length &&
+          (isWeekly(h) ? !isWeekly(s.habits[j]) : isWeekly(s.habits[j]) || s.habits[j].block !== h.block)
+        ) {
+          j += dir;
+        }
         if (j < 0 || j >= s.habits.length) return;
         [s.habits[idx], s.habits[j]] = [s.habits[j], s.habits[idx]];
       }),
@@ -207,6 +224,46 @@ export function createActions(update) {
     deleteReview: (id) =>
       update((s) => {
         s.reviews = s.reviews.filter((r) => r.id !== id);
+      }),
+
+    // ---- To-Do (tâches intemporelles)
+    addTodo: (todo) =>
+      update((s) => {
+        s.todos ??= [];
+        s.todos.unshift({
+          id: uid('td'),
+          text: '',
+          note: '',
+          tag: '',
+          deadline: '',
+          priority: false,
+          createdAt: new Date().toISOString(),
+          completedAt: null,
+          ...todo,
+        });
+      }),
+    updateTodo: (id, patch) =>
+      update((s) => {
+        const t = (s.todos ?? []).find((x) => x.id === id);
+        if (t) Object.assign(t, patch);
+      }),
+    completeTodo: (id) =>
+      update((s) => {
+        const t = (s.todos ?? []).find((x) => x.id === id);
+        if (t && !t.completedAt) t.completedAt = new Date().toISOString();
+      }),
+    restoreTodo: (id) =>
+      update((s) => {
+        const t = (s.todos ?? []).find((x) => x.id === id);
+        if (t) t.completedAt = null;
+      }),
+    deleteTodo: (id) =>
+      update((s) => {
+        s.todos = (s.todos ?? []).filter((t) => t.id !== id);
+      }),
+    clearArchivedTodos: () =>
+      update((s) => {
+        s.todos = (s.todos ?? []).filter((t) => !t.completedAt);
       }),
   };
 }

@@ -1,6 +1,6 @@
 # Done.
 
-Application web personnelle (PWA mobile-first) de suivi quotidien, sobre et sans gamification : plancher matin/soir, objectifs binaires (Kill-List), calculateur de sommeil par cycles, historique factuel et bilans périodiques.
+Application web personnelle (PWA mobile-first) de suivi quotidien, sobre et sans gamification : plancher matin/soir, tâches To-Do intemporelles, objectifs binaires (Kill-List), calculateur et journal de sommeil par cycles, historique factuel et bilans périodiques.
 
 Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, avec une esthétique sombre et apaisée.
 
@@ -8,8 +8,8 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 
 ## Philosophie
 
-- **Zéro friction** : pas de confettis, pas de messages culpabilisants, pas de tableaux surchargés. Uniquement des faits et des repères lisibles d'un coup d'œil.
-- **Démarrage vierge & privé** : le code source ne contient aucune donnée personnelle ni modèle imposé. Chacun construit ses habitudes, ses catégories et ses points de contrôle selon ses besoins.
+- **Zéro friction** : pas de tableaux surchargés ni de messages culpabilisants — uniquement des faits, des repères lisibles d'un coup d'œil et une confirmation discrète lorsque le plancher quotidien est atteint.
+- **Démarrage vierge & privé** : le code source ne contient aucune donnée personnelle ni modèle imposé. Chacun construit ses habitudes, ses tâches, ses catégories et ses points de contrôle selon ses besoins.
 - **Local d'abord, synchronisé si souhaité** : l'application fonctionne hors-ligne dès le chargement grâce au stockage local (`localStorage`). La gestion de compte (e-mail / mot de passe) et la synchronisation multi-appareils sont déjà intégrées avec isolation stricte des données par utilisateur (Row Level Security sur Supabase).
 
 ---
@@ -17,12 +17,21 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 ## Fonctionnalités
 
 ### Aujourd'hui (écran principal)
-- **Blocs structurés** : *Matin*, *Soir* (plancher quotidien) et *Bonus / Rythme* (hors décompte du taux).
+- **Blocs structurés** : *Matin*, *Soir* (plancher quotidien), *Objectifs de la semaine* et *Bonus / Rythme* (hors décompte du taux).
+- **Fréquences flexibles** :
+  - **Quotidienne** : présente chaque jour dans son bloc.
+  - **Hebdomadaire (`X fois / semaine`)** : évaluée du lundi au dimanche, avec suivi en points `L M M J V S D`, sans impacter le score quotidien ni casser les séries.
+  - **Tous les `N` jours** : en *calendrier fixe* ou *après validation* (`J+N`), incluse dans le score uniquement les jours d'échéance et consultable les autres jours dans *Hors planning aujourd'hui*.
+- **Confirmation sobre à 100 %** : légère onde ambre → vert sur la jauge et micro-particules discrètes (respectant `prefers-reduced-motion`) au moment exact où le plancher quotidien est validé.
 - **Rattrapage sans friction** : navigation *Hier / Aujourd'hui / Demain* pour compléter ou corriger un oubli à tout moment.
-- **Suivi de traitement optionnel** (activable globalement ou sur une plage de dates) : 1 ou 2 prises/jour et **3 états** (*À faire / Pris / Non prévu* via le bouton *Pas prévu ce soir*). L'état *Non prévu* exclut la prise du total du jour sans casser la validation globale ni la série.
-- **Habitudes liées** : possibilité de lier une habitude du matin et une du soir (ex. douche matin / soir) pour ne la compter qu'une fois par jour ; cocher l'une passe automatiquement l'autre en état neutre.
-- **Période allégée** : programmation d'une plage de dates (*Du / Au*) pour mettre automatiquement en pause les habitudes marquées comme optionnelles (examens, déplacements, surcharge…).
-- **Log rapide du sommeil** en bas d'écran (avec ajout/modification de n'importe quelle nuit passée) et rappel discret à l'approche d'un bilan.
+- **Suivi de traitement optionnel** (activable globalement ou sur une plage de dates) : 1 ou 2 prises/jour et **3 états** (*À faire / Pris / Non prévu* via *Pas prévu ce soir*).
+- **Habitudes liées & Période allégée** : liaison entre matin et soir pour ne compter une action qu'une fois par jour, et plage de dates pour mettre en pause les habitudes optionnelles.
+- **Saisie rapide du sommeil** en bas d'écran par heure de coucher et de réveil.
+
+### To-Do (tâches intemporelles)
+- **Persistantes par défaut** : chaque tâche reste active tant qu'elle n'est pas validée ou supprimée, sans jamais affecter le taux quotidien ni les séries.
+- **Ajout rapide & options** : saisie en une touche, note courte, tag/catégorie libre, échéance optionnelle et indicateur prioritaire.
+- **Archivage fluide** : courte animation à la validation, notification *Tâche archivée · Annuler* pendant quelques secondes, puis consultation dans *Archivées* avec restauration ou suppression définitive.
 
 ### Kill-List (objectifs binaires)
 - Catégories et objectifs entièrement éditables, réordonnables et pliables.
@@ -30,23 +39,24 @@ Conçue pour une utilisation rapide d'une main sur mobile comme sur ordinateur, 
 - Micro-trackers chiffrés avec barre de progression, badge *Cible atteinte*, saisie directe ou ajustement incrémental (`+250` / `-100`).
 
 ### Sommeil (cycles de 1h30)
-- **Calculateur de coucher par soir** selon l'heure de réveil (2 raccourcis personnalisables + heure libre + marge d'endormissement réglable), affichant les cibles à **5 cycles (7h30)** et **6 cycles (9h00)**. Simuler une heure ne modifie pas les autres jours : la cible s'enregistre indépendamment pour le soir choisi (*Ce soir*, *Demain soir*…).
-- **Journal complet des nuits passées** (chaque nuit est classée au matin du réveil, avec raccourcis rapides vers les nuits oubliées) : enregistre le réveil, la durée et la marge d'endormissement pour calculer l'heure de coucher, ou saisit directement *Coucher → Réveil*.
+- **Calculateur de coucher par soir** selon l'heure de réveil (2 raccourcis personnalisables + heure libre + marge d'endormissement réglable), affichant les cibles à **5 cycles (7h30)** et **6 cycles (9h00)**.
+- **Journal des nuits par coucher et réveil** : calcul automatique du temps au lit et de la durée de sommeil réelle avec déduction systématique de la marge d'endormissement configurée en saisie manuelle, plus rattrapage facile des nuits oubliées.
+- **Mode synchro Apple Santé (optionnel dans Réglages)** : interrupteur permettant de privilégier les nuits importées sans double déduction de marge, tout en conservant à tout moment l'ajout et la correction manuelle (*Apple Santé* / *Modifié* / *Manuel*).
 
 ### Historique
 - Heatmap sur **30 ou 90 jours** avec navigation dans les mois passés et détail au toucher.
 - Filtres *Global / Traitement / Hygiène / Sommeil* (adaptés aux options actives).
-- Distinction visuelle des jours *Non prévu*, séries en cours accompagnées du **record**, et graphique interactif des 14 dernières nuits avec **durée moyenne, coucher moyen et réveil moyen** (calcul circulaire autour de minuit) et modification directe au toucher.
+- Séries en cours accompagnées du **record**, récapitulatif des **objectifs hebdomadaires** (`X/N cette sem. · W/T sem. validées`) et graphique interactif des 14 dernières nuits avec **durée moyenne, coucher moyen, réveil moyen** et méthode appliquée.
 
 ### Bilans
 - Points de contrôle datés (*À venir / Fait*) avec champ optionnel **Contexte de la période** et trois rubriques libres (*Faits marquants*, *Points de blocage*, *Ajustement concret*).
-- Capture automatique d'un snapshot léger (taux sur 30 j, sommeil moyen, progression Kill-List, valeurs des trackers et cases cochées) lorsqu'un bilan est marqué *Fait*, actualisable à tout moment.
-- **Synthèse prête pour l'IA** (*Préparer pour l'IA*) : génère un résumé factuel sur les jours terminés depuis le bilan précédent (exclusion de la journée en cours non finie, habitudes liées regroupées, mode, séries, habitudes clés de rythme, marge d'endormissement précisée, bilan par catégorie et **deltas Δ** depuis le relevé précédent), copiable ou partageable en un geste.
+- Capture automatique d'un snapshot léger lorsqu'un bilan est marqué *Fait*, actualisable à tout moment.
+- **Synthèse prête pour l'IA** (*Préparer pour l'IA*) : génère un résumé Markdown factuel sur les jours terminés (plancher, habitudes tous les N jours sur échéance uniquement, résultats hebdomadaires, sommeil avec coucher/réveil moyens et méthode, Kill-List avec **deltas Δ**).
 
 ### Réglages, synchronisation & PWA
-- **Compte & synchro** : connexion, création de compte, réinitialisation ou modification du mot de passe déjà intégrées, avec **fusion intelligente** en cas de modification hors-ligne sur deux appareils.
-- **Sauvegarde manuelle** : export et import complet au format JSON (fonctionne également sans compte).
-- **Mise à jour automatique** : vérification discrète des nouvelles versions à l'ouverture / reprise de l'application, rechargement automatique et affichage des notes de version (*Nouveautés*).
+- **Compte & synchro** : connexion, création de compte, réinitialisation ou modification du mot de passe déjà intégrées, avec **fusion intelligente** hors-ligne.
+- **Sauvegarde manuelle** : export et import complet au format JSON (habitudes, To-Do actives et archivées, nuits, bilans et réglages).
+- **Mise à jour automatique** : vérification discrète des nouvelles versions et notes de version limitées à la dernière mise à jour.
 
 ---
 
@@ -101,8 +111,8 @@ src/
   state/        store React et mutations
   lib/          dates, heures, calcul des cycles, statistiques, changelog
   components/   navigation responsive, UI réutilisable, mise à jour PWA
-  features/     today · killlist · sleep · history · reviews · settings
-tests/          tests unitaires (statistiques, schéma, fusion, sommeil)
+  features/     today · todo · killlist · sleep · history · reviews · settings
+tests/          tests unitaires (statistiques, schéma, fusion, sommeil, bilans)
 supabase/       schéma SQL idempotent et politiques RLS
 ```
 

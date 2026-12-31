@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createEmptyState, normalizeState } from '../src/storage/schema.js';
 import { createActions } from '../src/state/actions.js';
-import { buildSleepFromDuration } from '../src/lib/sleep.js';
+import { buildSleepFromBedtime } from '../src/lib/sleep.js';
 import { trackerPercent } from '../src/lib/stats.js';
 import { buildReviewReport } from '../src/features/reviews/reviewReport.js';
 
@@ -91,7 +91,10 @@ describe('buildReviewReport (export bilan amélioré)', () => {
 
     // 21 déc : douche matin, traitement + écrans + repas + nuit 7h30
     for (const id of ['tm', 'dm', 'ec', 'rp']) act.toggleHabit('2026-12-21', id);
-    act.setSleep('2026-12-21', buildSleepFromDuration({ minutes: 450, label: '7h30+', wakeTime: '08:00', latencyMin: 15 }));
+    act.setSleep(
+      '2026-12-21',
+      buildSleepFromBedtime({ bedTime: '00:15', wakeTime: '08:00', latencyMin: 15 }),
+    );
 
     // 22 déc : douche SOIR (pas matin), traitement non prévu, écrans manqués
     act.toggleSkipHabit('2026-12-22', 'tm');
@@ -120,6 +123,8 @@ describe('buildReviewReport (export bilan amélioré)', () => {
     // Séries & sommeil avec marge précisée
     expect(t).toContain('série en cours :');
     expect(t).toContain("marge d'endormissement de 15 min déduite");
+    expect(t).toContain('Coucher moyen : 00h15');
+    expect(t).toContain('Réveil moyen : 8h00');
     // Kill-List : catégories, validés sur la période, % cohérents et deltas
     expect(t).toContain('Catégories : Trading 0/1 · Physique & Style 1/2');
     expect(t).toContain('Validés sur la période : Tri des anciennes pièces');
@@ -141,5 +146,41 @@ describe('buildReviewReport (export bilan amélioré)', () => {
     expect(legacy.reviews[0].context).toBe('');
     expect(legacy.reviews[0].snapshot.checkedIds).toEqual([]);
     expect(legacy.reviews[0].snapshot.trackers).toEqual({});
+  });
+
+  it('inclut les tâches hebdomadaires et évalue les tâches N jours uniquement sur échéance', () => {
+    let st = createEmptyState();
+    const act = createActions((fn) => {
+      st = structuredClone(st);
+      fn(st);
+    });
+    act.addHabit({
+      id: 'w1',
+      block: 'bonus',
+      label: 'Séance hebdo',
+      frequency: 'weekly',
+      weeklyTarget: 2,
+    });
+    act.addHabit({
+      id: 'i1',
+      block: 'bonus',
+      label: 'Soin 1j/2',
+      frequency: 'interval',
+      intervalDays: 2,
+      repeatMode: 'fixed',
+      anchorDate: '2026-12-21',
+    });
+    act.addReview({ id: 'r1', date: '2026-12-28', title: 'Bilan test', status: 'upcoming' });
+
+    // 21 déc (due pour i1) + 23 déc (due pour i1) + 2 checks hebdo
+    act.toggleHabit('2026-12-21', 'i1');
+    act.toggleHabit('2026-12-21', 'w1');
+    act.toggleHabit('2026-12-24', 'w1');
+
+    const { text } = buildReviewReport(st, st.reviews[0], st.reviews, '2026-12-28');
+    // Du 21 au 27 déc : i1 est due 21, 23, 25, 27 = 4 jours, cochée 1 fois -> 1/4 j
+    expect(text).toContain('Soin 1j/2 : 1/4 j (25 %)');
+    expect(text).toContain('Séance hebdo : ');
+    expect(text).toContain('1/1 sem. validées');
   });
 });

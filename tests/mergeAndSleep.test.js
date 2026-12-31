@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeState } from '../src/storage/schema.js';
+import { createEmptyState, normalizeState } from '../src/storage/schema.js';
 import {
+  applyExternalSleepSync,
   avgClockMinutes,
   buildSleepFromBedtime,
-  buildSleepFromDuration,
   effectiveBedPlan,
   sleepDurationBetween,
+  sleepMethodNote,
   sleepPlan,
-  suggestedWakeForNight,
+  suggestedSleepInputs,
 } from '../src/lib/sleep.js';
-import { createEmptyState } from '../src/storage/schema.js';
 import { createActions } from '../src/state/actions.js';
 import { mergeStates } from '../src/sync/mergeState.js';
 
@@ -32,7 +32,10 @@ describe('normalizeState (rétrocompatibilité)', () => {
 
     const s = normalizeState(legacy);
     expect(s.settings.trackTreatment).toBe(true);
+    expect(s.settings.appleHealthSyncEnabled).toBe(false);
+    expect(s.habits[0].frequency).toBe('daily');
     expect(s.habits[1].pauseable).toBe(true);
+    expect(s.todos).toEqual([]);
     expect(s.logs['2026-12-28'].skipped).toEqual([]);
     expect(s.killlist[0].items[0].tracker.current).toBe(250);
     expect(s.reviews[0].snapshot).toBeNull();
@@ -40,7 +43,7 @@ describe('normalizeState (rétrocompatibilité)', () => {
 });
 
 describe('mergeStates (résolution de conflits)', () => {
-  it('fusionne les logs des deux appareils sans écraser les coches ni les notes', () => {
+  it('fusionne les logs et les To-Do des deux appareils sans écraser les coches ni les notes', () => {
     const local = {
       app: 'done',
       updatedAt: '2026-12-28T10:00:00.000Z',
@@ -50,6 +53,10 @@ describe('mergeStates (résolution de conflits)', () => {
         '2026-12-28': { done: ['h1'], skipped: [], sleep: { minutes: 450, label: '7h30+' } },
       },
       reviews: [{ id: 'r1', date: '2027-03-28', title: 'T1', highlights: 'Note PC', blockers: '', adjustment: '' }],
+      todos: [
+        { id: 'td1', text: 'Appeler garage', createdAt: '2026-12-28T09:00:00.000Z', completedAt: null },
+        { id: 'td2', text: 'Payer assurance', createdAt: '2026-12-28T09:10:00.000Z', completedAt: '2026-12-28T09:30:00.000Z' },
+      ],
     };
     const remote = {
       app: 'done',
@@ -60,6 +67,10 @@ describe('mergeStates (résolution de conflits)', () => {
         '2026-12-29': { done: ['h1'], skipped: [], sleep: null },
       },
       reviews: [{ id: 'r1', date: '2027-03-28', title: 'T1', highlights: '', blockers: 'Note iPhone', adjustment: '' }],
+      todos: [
+        { id: 'td1', text: 'Appeler garage', createdAt: '2026-12-28T09:00:00.000Z', completedAt: null },
+        { id: 'td3', text: 'Acheter ampoules', createdAt: '2026-12-28T10:30:00.000Z', completedAt: null },
+      ],
     };
 
     const merged = mergeStates(local, remote);
@@ -70,6 +81,8 @@ describe('mergeStates (résolution de conflits)', () => {
     expect(merged.logs['2026-12-29'].done).toEqual(['h1']);
     expect(merged.reviews[0].highlights).toBe('Note PC');
     expect(merged.reviews[0].blockers).toBe('Note iPhone');
+    expect(merged.todos.map((t) => t.id).sort()).toEqual(['td1', 'td2', 'td3']);
+    expect(merged.todos.find((t) => t.id === 'td2').completedAt).toBe('2026-12-28T09:30:00.000Z');
   });
 });
 
@@ -84,17 +97,37 @@ describe('sleep.js', () => {
     expect(sleepDurationBetween('01:15', '07:30')).toBe(375);
   });
 
-  it('calcule coucher et endormissement depuis réveil + durée et inversement', () => {
-    const d = buildSleepFromDuration({ minutes: 450, label: '7h30+', wakeTime: '08:00', latencyMin: 15 });
-    expect(d.onsetTime).toBe('00:30');
-    expect(d.bedTime).toBe('00:15');
-
+  it("déduit systématiquement la marge d'endormissement en saisie coucher → réveil", () => {
     const b = buildSleepFromBedtime({ bedTime: '23:30', wakeTime: '07:15', latencyMin: 15 });
+    expect(b.inBedMinutes).toBe(465);
     expect(b.onsetTime).toBe('23:45');
     expect(b.minutes).toBe(450);
+    expect(b.source).toBe('manual');
+
+    // Écart trop court par rapport à la marge -> refusé
+    expect(buildSleepFromBedtime({ bedTime: '07:00', wakeTime: '07:10', latencyMin: 15 })).toBeNull();
   });
 
-  it('isole les cibles par soir et pré-remplit le réveil de la nuit suivante', () => {
+  it('supporte la fusion Apple Santé sans double déduction et respecte manualOverride', () => {
+    const synced = applyExternalSleepSync(null, { minutes: 440, bedTime: '23:40', wakeTime: '07:00' });
+    expect(synced.minutes).toBe(440);
+    expect(synced.latencyMin).toBe(0);
+    expect(synced.source).toBe('apple_health');
+
+    const manualFix = buildSleepFromBedtime({
+      bedTime: '23:15',
+      wakeTime: '07:00',
+      latencyMin: 15,
+      source: 'manual',
+      manualOverride: true,
+    });
+    const afterSync = applyExternalSleepSync(manualFix, { minutes: 380, wakeTime: '07:00' });
+    expect(afterSync.minutes).toBe(450);
+    expect(afterSync.manualOverride).toBe(true);
+    expect(sleepMethodNote([synced])).toContain('Apple Santé');
+  });
+
+  it('isole les cibles par soir et pré-remplit coucher/réveil de la nuit suivante', () => {
     let st = createEmptyState();
     const act = createActions((fn) => {
       st = structuredClone(st);
@@ -111,8 +144,8 @@ describe('sleep.js', () => {
     expect(p30.cycles).toBe(6);
     expect(p28.wakeTime).toBe('06:45'); // défaut inchangé
 
-    expect(suggestedWakeForNight(st, '2026-12-30').wakeTime).toBe('08:00');
-    expect(suggestedWakeForNight(st, '2026-12-31').wakeTime).toBe('07:00');
+    expect(suggestedSleepInputs(st, '2026-12-30').wakeTime).toBe('08:00');
+    expect(suggestedSleepInputs(st, '2026-12-31').wakeTime).toBe('07:00');
   });
 
   it('calcule correctement la moyenne circulaire autour de minuit', () => {

@@ -8,8 +8,12 @@ import {
   dayValue,
   floorHabits,
   habitNeutralReason,
+  intervalStatus,
+  isHabitDueOn,
   isNeutralDay,
   streak,
+  weeklyProgress,
+  weeklySummary,
 } from '../src/lib/stats.js';
 
 function setupSample() {
@@ -103,5 +107,114 @@ describe('Traitement neutre "Non prévu" & séries', () => {
     expect(bestStreak(get(), '2026-12-28', 'treatment')).toBe(2);
     expect(countValidated(get(), '2026-12-28', 7, 'treatment')).toBe(2);
     expect(countValidated(get(), '2026-12-28', 7, 'global')).toBe(3);
+  });
+});
+
+describe('Fréquence hebdomadaire (lundi → dimanche)', () => {
+  it('évalue le quota sur la semaine sans impacter le score quotidien', () => {
+    const { get, actions } = setupSample();
+    actions.addHabit({
+      id: 'wsp',
+      block: 'bonus',
+      label: 'Sport hebdo',
+      frequency: 'weekly',
+      weeklyTarget: 3,
+      pauseable: true,
+    });
+
+    // La tâche hebdo ne doit pas entrer dans le dénominateur quotidien
+    expect(dayFloor(get(), '2026-12-21', 'global').total).toBe(5);
+
+    // 0 fois lun/mar/mer + fait jeu 24, sam 26, dim 27 = 3/3 validé
+    actions.toggleHabit('2026-12-24', 'wsp');
+    actions.toggleHabit('2026-12-26', 'wsp');
+    let wp = weeklyProgress(get(), get().habits.find((h) => h.id === 'wsp'), '2026-12-26');
+    expect(wp.count).toBe(2);
+    expect(wp.validated).toBe(false);
+
+    actions.toggleHabit('2026-12-27', 'wsp');
+    wp = weeklyProgress(get(), get().habits.find((h) => h.id === 'wsp'), '2026-12-27');
+    expect(wp.count).toBe(3);
+    expect(wp.validated).toBe(true);
+
+    const sum = weeklySummary(
+      get(),
+      get().habits.find((h) => h.id === 'wsp'),
+      '2026-12-21',
+      '2026-12-27',
+      '2026-12-28',
+    );
+    expect(sum.validatedWeeks).toBe(1);
+    expect(sum.totalWeeks).toBe(1);
+  });
+});
+
+describe('Fréquence tous les N jours', () => {
+  it('gère calendrier fixe et calcul après réalisation sans pénaliser les jours intermédiaires', () => {
+    const { get, actions } = setupSample();
+    actions.addHabit({
+      id: 'int_fix',
+      block: 'morning',
+      label: 'Soin cuir chevelu',
+      frequency: 'interval',
+      intervalDays: 2,
+      repeatMode: 'fixed',
+      anchorDate: '2026-12-20',
+    });
+    actions.addHabit({
+      id: 'int_after',
+      block: 'evening',
+      label: 'Lavage complet',
+      frequency: 'interval',
+      intervalDays: 3,
+      repeatMode: 'after_completion',
+      anchorDate: '2026-12-20',
+    });
+
+    const fix = () => get().habits.find((h) => h.id === 'int_fix');
+    const after = () => get().habits.find((h) => h.id === 'int_after');
+
+    // Fixe tous les 2 j depuis 20 déc -> due 20 & 22, pas 21
+    expect(isHabitDueOn(get(), fix(), '2026-12-20')).toBe(true);
+    expect(isHabitDueOn(get(), fix(), '2026-12-21')).toBe(false);
+    expect(intervalStatus(get(), fix(), '2026-12-21')).toEqual({
+      due: false,
+      nextDue: '2026-12-22',
+      daysUntil: 1,
+    });
+    expect(dayFloor(get(), '2026-12-21', 'global').total).toBe(6); // 5 base + int_after (ancrée au 20, jamais faite)
+
+    // Après réalisation (3 j) : faite le 21 -> non due 22/23, due le 24
+    actions.toggleHabit('2026-12-21', 'int_after');
+    expect(isHabitDueOn(get(), after(), '2026-12-21')).toBe(true);
+    expect(isHabitDueOn(get(), after(), '2026-12-22')).toBe(false);
+    expect(dayFloor(get(), '2026-12-22', 'global').total).toBe(6); // 5 base + int_fix due le 22
+    expect(dayFloor(get(), '2026-12-23', 'global').total).toBe(5); // ni int_fix ni int_after dues le 23
+    expect(intervalStatus(get(), after(), '2026-12-22')).toEqual({
+      due: false,
+      nextDue: '2026-12-24',
+      daysUntil: 2,
+    });
+    expect(isHabitDueOn(get(), after(), '2026-12-24')).toBe(true);
+  });
+});
+
+describe('To-Do intemporelles', () => {
+  it('ajoute, archive, restaure, supprime et vide les archives sans toucher au score quotidien', () => {
+    const { get, actions } = setupSample();
+    actions.addTodo({ id: 't1', text: 'Prendre RDV contrôle technique', priority: true, tag: 'Auto/Moto', deadline: '2027-01-15' });
+    expect(get().todos).toHaveLength(1);
+    expect(dayFloor(get(), '2026-12-28', 'global').total).toBe(5);
+
+    actions.completeTodo('t1');
+    expect(get().todos[0].completedAt).toBeTruthy();
+
+    actions.restoreTodo('t1');
+    expect(get().todos[0].completedAt).toBeNull();
+
+    actions.completeTodo('t1');
+    actions.addTodo({ id: 't2', text: 'Tâche active restante' });
+    actions.clearArchivedTodos();
+    expect(get().todos.map((t) => t.id)).toEqual(['t2']);
   });
 });

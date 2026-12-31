@@ -1,5 +1,5 @@
 /* Service worker minimal : l'app fonctionne hors-ligne après la première visite. */
-const CACHE = 'done-v7';
+const CACHE = 'done-v8';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

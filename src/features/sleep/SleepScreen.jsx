@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Minus, Moon, Pencil, Plus, Target } from 'lucide-react';
 import { useStore } from '../../state/StoreContext.jsx';
 import { useNav } from '../../state/NavContext.jsx';
@@ -10,11 +10,10 @@ import { addDays, formatDayMonth } from '../../lib/dates.js';
 import { fmtClock, fmtDuration, hmToLabel } from '../../lib/time.js';
 import { firstLogKey } from '../../lib/stats.js';
 import {
-  SLEEP_GOAL_MIN,
-  buildSleepFromDuration,
+  buildSleepFromBedtime,
   effectiveBedPlan,
   sleepPlan,
-  suggestedWakeForNight,
+  suggestedSleepInputs,
 } from '../../lib/sleep.js';
 import SleepLogSheet, { nightRangeLabel } from './SleepLogSheet.jsx';
 
@@ -101,7 +100,19 @@ export default function SleepScreen() {
   const adjSimLatency = (d) => setSimLatency((l) => Math.min(60, Math.max(0, l + d)));
 
   const logged = state.logs[night]?.sleep ?? null;
-  const sug = suggestedWakeForNight(state, night);
+  const sug = useMemo(
+    () => suggestedSleepInputs(state, night),
+    [state.logs, state.settings.wakeTime, state.settings.targetCycles, state.settings.latencyMin, night],
+  );
+  const [quickBed, setQuickBed] = useState(sug.bedTime);
+  const [quickWake, setQuickWake] = useState(sug.wakeTime);
+  const [quickLatency, setQuickLatency] = useState(sug.latencyMin);
+
+  useEffect(() => {
+    setQuickBed(sug.bedTime);
+    setQuickWake(sug.wakeTime);
+    setQuickLatency(sug.latencyMin);
+  }, [night, sug.bedTime, sug.wakeTime, sug.latencyMin]);
 
   const firstKey = firstLogKey(state);
   const missingNights = firstKey
@@ -110,17 +121,25 @@ export default function SleepScreen() {
       )
     : [];
 
-  const quickLog = (minutes, label) => {
-    actions.setSleep(
-      night,
-      buildSleepFromDuration({
-        minutes,
-        label,
-        wakeTime: sug.wakeTime,
-        latencyMin: sug.latencyMin,
-      }),
-    );
-  };
+  const quickPreview =
+    quickBed && quickWake
+      ? buildSleepFromBedtime({
+          bedTime: quickBed,
+          wakeTime: quickWake,
+          latencyMin: quickLatency,
+          source: 'manual',
+          manualOverride: !!settings.appleHealthSyncEnabled,
+        })
+      : null;
+
+  const badge =
+    logged?.source === 'apple_health'
+      ? { label: 'Apple Santé', cls: 'text-moss-soft border-moss/40 bg-moss/15' }
+      : logged?.manualOverride
+        ? { label: 'Modifié', cls: 'text-amber border-amber/40 bg-amber/10' }
+        : logged && settings.appleHealthSyncEnabled
+          ? { label: 'Manuel', cls: 'text-mute border-line bg-canvas' }
+          : null;
 
   return (
     <>
@@ -281,21 +300,33 @@ export default function SleepScreen() {
         <div className="card p-4 mt-3 space-y-3">
           {logged ? (
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5 text-sm">
+              <div className="flex items-start gap-2.5 text-sm min-w-0">
                 <Moon size={16} className="text-moss-soft mt-0.5 shrink-0" />
-                <div>
-                  <p className="font-medium tabular-nums">
-                    {logged.label || fmtDuration(logged.minutes)}
-                    {logged.bedTime && logged.wakeTime && (
-                      <span className="text-mute font-normal">
-                        {' '}
-                        · coucher {hmToLabel(logged.bedTime)} → réveil {hmToLabel(logged.wakeTime)}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="font-medium tabular-nums">
+                      {logged.label || fmtDuration(logged.minutes)}
+                      {logged.bedTime && logged.wakeTime && (
+                        <span className="text-mute font-normal">
+                          {' '}
+                          · {hmToLabel(logged.bedTime)} → {hmToLabel(logged.wakeTime)}
+                        </span>
+                      )}
+                    </p>
+                    {badge && (
+                      <span className={`text-[10px] px-1.5 py-0.5 rounded border ${badge.cls}`}>
+                        {badge.label}
                       </span>
                     )}
-                  </p>
-                  {logged.onsetTime && (
+                  </div>
+                  {logged.onsetTime ? (
                     <p className="text-xs text-mute mt-0.5 tabular-nums">
-                      Endormissement {hmToLabel(logged.onsetTime)} · marge {logged.latencyMin ?? 15} min
+                      {logged.inBedMinutes ? `${fmtDuration(logged.inBedMinutes)} au lit · ` : ''}
+                      Endormissement {hmToLabel(logged.onsetTime)} · marge {logged.latencyMin ?? 0} min
+                    </p>
+                  ) : (
+                    <p className="text-xs text-mute mt-0.5 tabular-nums">
+                      Durée enregistrée : {logged.label || fmtDuration(logged.minutes)}
                     </p>
                   )}
                 </div>
@@ -306,26 +337,79 @@ export default function SleepScreen() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 text-xs text-mute">
-                <span className="flex items-center gap-2">
-                  <Moon size={14} className="text-amber" />
-                  Base : réveil {hmToLabel(sug.wakeTime)} · {sug.latencyMin} min
-                </span>
+              {settings.appleHealthSyncEnabled && (
+                <p className="text-[11px] text-mute">
+                  Mode synchro Apple Santé activé · en attente de source externe (saisie manuelle active).
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="label">Heure de coucher</span>
+                  <input
+                    type="time"
+                    value={quickBed}
+                    onChange={(e) => e.target.value && setQuickBed(e.target.value)}
+                    aria-label="Heure de coucher"
+                    className="input h-10 text-sm tabular-nums text-center"
+                  />
+                </label>
+                <label className="block">
+                  <span className="label">Heure de réveil</span>
+                  <input
+                    type="time"
+                    value={quickWake}
+                    onChange={(e) => e.target.value && setQuickWake(e.target.value)}
+                    aria-label="Heure de réveil"
+                    className="input h-10 text-sm tabular-nums text-center"
+                  />
+                </label>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                <button className="btn btn-sm px-1 whitespace-nowrap" onClick={() => quickLog(SLEEP_GOAL_MIN, '7h30+')}>
-                  7h30+
-                </button>
-                <button className="btn btn-sm px-1" onClick={() => quickLog(540, '9h00')}>
-                  9h00
-                </button>
-                <button className="btn btn-sm px-1" onClick={() => quickLog(360, '6h')}>
-                  6h
-                </button>
-                <button className="btn btn-sm px-1 text-mute" onClick={() => setSheetOpen(true)}>
-                  Autre…
-                </button>
+
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                <span className="text-mute">Marge d'endormissement</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="icon-btn h-7 w-7 border border-line"
+                    onClick={() => setQuickLatency((l) => Math.max(0, l - 5))}
+                    aria-label="Moins 5 minutes"
+                  >
+                    <Minus size={13} />
+                  </button>
+                  <span className="w-12 text-center tabular-nums text-ink">{quickLatency} min</span>
+                  <button
+                    type="button"
+                    className="icon-btn h-7 w-7 border border-line"
+                    onClick={() => setQuickLatency((l) => Math.min(90, l + 5))}
+                    aria-label="Plus 5 minutes"
+                  >
+                    <Plus size={13} />
+                  </button>
+                </div>
               </div>
+
+              {quickPreview ? (
+                <div className="rounded-xl bg-canvas border border-line px-3 py-2 text-xs text-mute tabular-nums">
+                  {hmToLabel(quickPreview.bedTime)} → {hmToLabel(quickPreview.wakeTime)} ·{' '}
+                  {fmtDuration(quickPreview.inBedMinutes)} au lit ·{' '}
+                  <span className="text-ink font-medium">{fmtDuration(quickPreview.minutes)} de sommeil</span>{' '}
+                  (−{quickPreview.latencyMin} min d'endormissement)
+                </div>
+              ) : (
+                <p className="text-xs text-danger">
+                  L'écart doit dépasser {quickLatency} min d'endormissement.
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={!quickPreview}
+                onClick={() => quickPreview && actions.setSleep(night, quickPreview)}
+                className="btn btn-primary btn-sm w-full"
+              >
+                Enregistrer la nuit
+              </button>
             </>
           )}
         </div>
@@ -336,8 +420,9 @@ export default function SleepScreen() {
         nightDate={night}
         today={today}
         loggedSleep={logged}
-        suggestedPlan={sug}
-        wakePresets={settings.wakePresets}
+        suggested={sug}
+        defaultLatency={settings.latencyMin}
+        appleHealthSyncEnabled={settings.appleHealthSyncEnabled}
         onClose={() => setSheetOpen(false)}
         onSave={(s) => actions.setSleep(night, s)}
         onClear={() => actions.setSleep(night, null)}

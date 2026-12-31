@@ -47,11 +47,13 @@ export function parseImport(text) {
 
 export function summarize(state) {
   const items = state.killlist.reduce((n, c) => n + c.items.length, 0);
+  const todos = state.todos?.length ?? 0;
   return [
     `${state.habits.length} habitude(s)`,
     `${state.killlist.length} catégorie(s) · ${items} case(s)`,
     `${Object.keys(state.logs).length} jour(s) d'historique`,
     `${state.reviews.length} bilan(s)`,
+    `${todos} tâche(s) To-Do`,
   ];
 }
 

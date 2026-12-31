@@ -1,4 +1,4 @@
-import { addDays, todayKey, toKey } from './dates.js';
+import { addDays, diffDays, todayKey, toKey, weekDaysMon } from './dates.js';
 import { SLEEP_GOAL_MIN } from './sleep.js';
 
 export const FILTERS = [
@@ -7,6 +7,8 @@ export const FILTERS = [
   { id: 'hygiene', label: 'Hygiène' },
   { id: 'sleep', label: 'Sommeil' },
 ];
+
+export const habitFrequency = (h) => h.frequency || 'daily';
 
 export function isInPeriod(period, date) {
   if (!period?.enabled) return false;
@@ -25,7 +27,7 @@ export function isReducedActive(settings, date = todayKey()) {
   return isInPeriod(settings.reducedPeriod, date);
 }
 
-/** Une habitude est-elle masquée pour la date donnée ? */
+/** Une habitude est-elle masquée par les réglages (traitement / période allégée) pour `date` ? */
 export function isHabitHidden(settings, h, date = todayKey()) {
   if (h.tag === 'treatment' && !isTreatmentActive(settings, date)) return true;
   if (h.secondDose && (!isTreatmentActive(settings, date) || settings.dosesPerDay === 1)) return true;
@@ -33,12 +35,96 @@ export function isHabitHidden(settings, h, date = todayKey()) {
   return false;
 }
 
-export const visibleHabits = (state, date = todayKey()) =>
-  state.habits.filter((h) => !isHabitHidden(state.settings, h, date));
+/**
+ * Pour une habitude de fréquence `interval` (tous les N jours), calcule :
+ *  - due        : true si attendue le jour `date`
+ *  - nextDue    : prochaine date d'échéance YYYY-MM-DD (quand !due)
+ *  - daysUntil  : nombre de jours jusqu'à nextDue (>= 1 quand !due, 0 quand due)
+ */
+export function intervalStatus(state, habit, date) {
+  const n = Math.max(2, habit.intervalDays || 2);
+  const anchor = habit.anchorDate || firstLogKey(state) || date;
+  const doneBefore = Object.keys(state.logs)
+    .filter((k) => k < date && (state.logs[k]?.done ?? []).includes(habit.id))
+    .sort();
 
-/** Habitudes "plancher" = matin + soir (le bonus ne compte pas dans le taux). */
+  if (habit.repeatMode === 'after_completion') {
+    if (doneBefore.length > 0) {
+      const last = doneBefore[doneBefore.length - 1];
+      const nextDue = addDays(last, n);
+      const d = diffDays(nextDue, date);
+      return d <= 0 ? { due: true, nextDue: date, daysUntil: 0 } : { due: false, nextDue, daysUntil: d };
+    }
+    const d = diffDays(anchor, date);
+    return d <= 0 ? { due: true, nextDue: date, daysUntil: 0 } : { due: false, nextDue: anchor, daysUntil: d };
+  }
+
+  // Mode calendrier fixe : tous les N jours à partir d'anchor
+  const d = diffDays(date, anchor);
+  if (d < 0) return { due: false, nextDue: anchor, daysUntil: -d };
+  const rem = d % n;
+  if (rem === 0) return { due: true, nextDue: date, daysUntil: 0 };
+  const wait = n - rem;
+  return { due: false, nextDue: addDays(date, wait), daysUntil: wait };
+}
+
+/** Habitude active/prévue pour le jour `date` (hors hebdomadaires, et hors intervalles non dus ni faits). */
+export function isHabitDueOn(state, h, date = todayKey()) {
+  if (isHabitHidden(state.settings, h, date)) return false;
+  const freq = habitFrequency(h);
+  if (freq === 'weekly') return false;
+  if (freq === 'interval') {
+    const log = state.logs[date];
+    const doneOrSkipped = (log?.done ?? []).includes(h.id) || (log?.skipped ?? []).includes(h.id);
+    if (doneOrSkipped) return true;
+    return intervalStatus(state, h, date).due;
+  }
+  return true;
+}
+
+export const visibleHabits = (state, date = todayKey()) =>
+  state.habits.filter((h) => isHabitDueOn(state, h, date));
+
+/** Habitudes "plancher" = matin + soir (hors bonus et hors hebdomadaires). */
 export const floorHabits = (state, date = todayKey()) =>
   visibleHabits(state, date).filter((h) => h.block !== 'bonus');
+
+/** Progression d'une habitude hebdomadaire sur la semaine calendaire (lundi → dimanche) de `refDate`. */
+export function weeklyProgress(state, habit, refDate = todayKey()) {
+  const days = weekDaysMon(refDate);
+  const target = Math.max(1, habit.weeklyTarget || 3);
+  const checks = days.map((k) => (state.logs[k]?.done ?? []).includes(habit.id));
+  const count = checks.filter(Boolean).length;
+  const activeDays = days.filter((k) => !isHabitHidden(state.settings, habit, k)).length;
+  return {
+    days,
+    checks,
+    count,
+    target,
+    activeDays,
+    validated: activeDays > 0 && count >= target,
+  };
+}
+
+/** Nombre de semaines validées entre `startKey` et `endKey` (inclus) pour une habitude hebdomadaire. */
+export function weeklySummary(state, habit, startKey, endKey, today = todayKey()) {
+  if (!startKey || startKey > endKey) return { validatedWeeks: 0, totalWeeks: 0, current: weeklyProgress(state, habit, today) };
+  const firstMonday = weekDaysMon(startKey)[0];
+  const lastMonday = weekDaysMon(endKey)[0];
+  const currentMonday = weekDaysMon(today)[0];
+
+  let validatedWeeks = 0;
+  let totalWeeks = 0;
+  for (let m = firstMonday; m <= lastMonday; m = addDays(m, 7)) {
+    const wp = weeklyProgress(state, habit, m);
+    if (wp.activeDays === 0) continue;
+    // Semaine en cours : comptée si déjà validée, sinon on n'impose pas d'échec avant dimanche
+    if (m === currentMonday && !wp.validated) continue;
+    totalWeeks++;
+    if (wp.validated) validatedWeeks++;
+  }
+  return { validatedWeeks, totalWeeks, current: weeklyProgress(state, habit, today) };
+}
 
 /** Groupe d'habitudes mutuellement liées sur une journée (ex. douche matin / douche soir). */
 export function habitLinkGroup(h) {

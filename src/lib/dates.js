@@ -21,6 +21,21 @@ export const diffDays = (a, b) => Math.round((fromKey(a) - fromKey(b)) / 8640000
 /** 0 = lundi … 6 = dimanche */
 export const weekdayMon = (key) => (fromKey(key).getDay() + 6) % 7;
 
+/** Retourne les 7 clés YYYY-MM-DD de la semaine calendaire (lundi → dimanche) contenant `key`. */
+export function weekDaysMon(key) {
+  const start = addDays(key, -weekdayMon(key));
+  return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+}
+
+export function formatShortDateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  const hm = `${pad(d.getHours())}h${pad(d.getMinutes())}`;
+  return `${day} à ${hm}`;
+}
+
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const formatLong = (key) =>

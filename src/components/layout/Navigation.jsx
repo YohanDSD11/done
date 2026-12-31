@@ -16,20 +16,22 @@ export function BottomNav() {
       aria-label="Navigation principale"
       className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-canvas/90 backdrop-blur-xl border-t border-line pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-6">
         {NAV_ITEMS.map(({ id, short, icon: Icon }) => {
           const active = tab === id;
           return (
-            <li key={id}>
+            <li key={id} className="min-w-0">
               <button
                 onClick={() => setTab(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`w-full flex flex-col items-center justify-center gap-1 h-[58px] transition-colors duration-150 ${
+                className={`w-full px-0.5 flex flex-col items-center justify-center gap-1 h-[58px] transition-colors duration-150 ${
                   active ? 'text-amber' : 'text-mute active:text-ink'
                 }`}
               >
-                <Icon size={21} strokeWidth={active ? 2.1 : 1.7} />
-                <span className="text-[10.5px] leading-none font-medium">{short}</span>
+                <Icon size={20} strokeWidth={active ? 2.1 : 1.7} />
+                <span className="text-[9.5px] tracking-[-0.01em] leading-none font-medium truncate max-w-full">
+                  {short}
+                </span>
               </button>
             </li>
           );

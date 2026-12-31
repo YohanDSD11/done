@@ -11,14 +11,16 @@ import {
   dayFloor,
   dayValue,
   firstLogKey,
+  habitFrequency,
   isNeutralDay,
   lastDays,
   sleepAverage,
   streak,
+  weeklySummary,
 } from '../../lib/stats.js';
 import { addDays, formatDayMonth, formatLong, weekdayMon } from '../../lib/dates.js';
 import { fmtClock, fmtDuration, hmToLabel } from '../../lib/time.js';
-import { SLEEP_GOAL_MIN, avgClockMinutes, suggestedWakeForNight } from '../../lib/sleep.js';
+import { SLEEP_GOAL_MIN, avgClockMinutes, sleepMethodNote, suggestedSleepInputs } from '../../lib/sleep.js';
 import SleepLogSheet from '../sleep/SleepLogSheet.jsx';
 import Heatmap from './Heatmap.jsx';
 
@@ -44,6 +46,7 @@ function SleepBars({ state, keys, onEditNight }) {
   const sleeps = keys.map((k) => state.logs[k]?.sleep).filter(Boolean);
   const avgBed = avgClockMinutes(sleeps.map((s) => s.bedTime).filter(Boolean));
   const avgWake = avgClockMinutes(sleeps.map((s) => s.wakeTime).filter(Boolean));
+  const methodNote = sleeps.length ? sleepMethodNote(sleeps) : '';
   const pickedSleep = picked ? state.logs[picked]?.sleep : null;
 
   return (
@@ -52,14 +55,17 @@ function SleepBars({ state, keys, onEditNight }) {
         <h3 className="font-medium">Sommeil · 14 dernières nuits</h3>
         <span className="text-xs text-mute tabular-nums">{avg ? `moy. ${fmtDuration(avg)}` : 'aucune nuit'}</span>
       </div>
-      {(avgBed !== null || avgWake !== null) && (
-        <p className="text-xs text-mute tabular-nums mb-3">
-          {avgBed !== null && `Coucher moy. ${fmtClock(avgBed)}`}
-          {avgBed !== null && avgWake !== null && ' · '}
-          {avgWake !== null && `Réveil moy. ${fmtClock(avgWake)}`}
-        </p>
+      {sleeps.length > 0 ? (
+        <div className="text-xs text-mute tabular-nums mb-3 space-y-0.5">
+          <p>
+            Coucher moy. : <span className="text-ink">{avgBed !== null ? fmtClock(avgBed) : '—'}</span> · Réveil moy. :{' '}
+            <span className="text-ink">{avgWake !== null ? fmtClock(avgWake) : '—'}</span>
+          </p>
+          {methodNote && <p className="text-[11px] text-mute/80">{methodNote}</p>}
+        </div>
+      ) : (
+        <div className="mb-2" />
       )}
-      {avgBed === null && avgWake === null && <div className="mb-2" />}
       <div className="relative flex items-end gap-1 h-24">
         <div
           className="absolute inset-x-0 border-t border-dashed border-line pointer-events-none"
@@ -160,9 +166,10 @@ export default function HistoryScreen() {
   const selSleep = selLog?.sleep ?? null;
   const selBonus = sel
     ? state.habits
-        .filter((h) => h.block === 'bonus' && (selLog?.done ?? []).includes(h.id))
+        .filter((h) => (h.block === 'bonus' || habitFrequency(h) === 'weekly') && (selLog?.done ?? []).includes(h.id))
         .map((h) => h.label)
     : [];
+  const weeklyHabits = state.habits.filter((h) => habitFrequency(h) === 'weekly');
 
   return (
     <>
@@ -329,6 +336,32 @@ export default function HistoryScreen() {
       <div className="mt-6 space-y-4">
         <SleepBars state={state} keys={lastDays(today, 14)} onEditNight={setEditNight} />
 
+        {weeklyHabits.length > 0 && (
+          <div className="card p-4">
+            <h3 className="font-medium mb-3">Objectifs hebdomadaires</h3>
+            <div className="space-y-3">
+              {weeklyHabits.map((h) => {
+                const ws = weeklySummary(state, h, first || today, today, today);
+                return (
+                  <div key={h.id} className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="truncate text-ink">{h.label}</span>
+                      <span className="text-xs text-mute tabular-nums shrink-0">
+                        <span className={ws.current.validated ? 'text-moss-soft font-medium' : 'text-ink'}>
+                          {ws.current.count}/{ws.current.target}
+                        </span>{' '}
+                        cette sem.
+                        {ws.totalWeeks > 0 && ` · ${ws.validatedWeeks}/${ws.totalWeeks} sem. validées`}
+                      </span>
+                    </div>
+                    <ProgressBar value={ws.current.count / ws.current.target} className="h-1" />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <div className="card p-4">
           <h3 className="font-medium mb-3">Kill-List</h3>
           {kTotal === 0 ? (
@@ -371,8 +404,9 @@ export default function HistoryScreen() {
         nightDate={editNight ?? today}
         today={today}
         loggedSleep={editNight ? state.logs[editNight]?.sleep ?? null : null}
-        suggestedPlan={editNight ? suggestedWakeForNight(state, editNight) : null}
-        wakePresets={settings.wakePresets}
+        suggested={editNight ? suggestedSleepInputs(state, editNight) : null}
+        defaultLatency={settings.latencyMin}
+        appleHealthSyncEnabled={settings.appleHealthSyncEnabled}
         onClose={() => setEditNight(null)}
         onSave={(s) => editNight && actions.setSleep(editNight, s)}
         onClear={() => editNight && actions.setSleep(editNight, null)}

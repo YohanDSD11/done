@@ -52,12 +52,32 @@ export function mergeStates(local, remote) {
     };
   });
 
+  const secTodos = new Map(secondary.todos.map((t) => [t.id, t]));
+  const seenTodos = new Set();
+  const todos = [];
+  for (const t of primary.todos) {
+    seenTodos.add(t.id);
+    const other = secTodos.get(t.id);
+    if (!other) {
+      todos.push(t);
+      continue;
+    }
+    todos.push({
+      ...t,
+      completedAt: t.completedAt || other.completedAt,
+    });
+  }
+  for (const t of secondary.todos) {
+    if (!seenTodos.has(t.id)) todos.push(t);
+  }
+
   return normalizeState({
     ...primary,
     updatedAt: new Date().toISOString(),
     habits: pickList(primary.habits, secondary.habits),
     killlist: pickList(primary.killlist, secondary.killlist),
     reviews,
+    todos,
     logs,
   });
 }

@@ -3,9 +3,10 @@ export const SCHEMA_VERSION = 1;
 
 export const DEFAULT_SETTINGS = {
   trackTreatment: false, // fonctionnalité Traitement activée globalement ou non
-  dosesPerDay: 2, // 1 ou 2 prises de traitement / jour
+  dosesPerDay: 2, // 1 ou 2 prises / jour
   treatmentPeriod: { enabled: false, start: '', end: '' },
   reducedPeriod: { enabled: false, start: '', end: '' }, // période allégée (masque les habitudes optionnelles)
+  appleHealthSyncEnabled: false, // mode synchro Apple Santé (désactivé par défaut)
   wakeTime: '06:45',
   wakePresets: ['06:45', '07:00'],
   latencyMin: 15,
@@ -23,14 +24,19 @@ export const createEmptyState = () => ({
     reducedPeriod: { ...DEFAULT_SETTINGS.reducedPeriod },
     wakePresets: [...DEFAULT_SETTINGS.wakePresets],
   },
-  habits: [], // { id, block, label, hint?, tag, pauseable?, secondDose?, screens? }
-  logs: {}, // { 'YYYY-MM-DD': { done: [habitId], skipped?: [habitId], sleep: { minutes, label } | null } }
+  habits: [], // { id, block, label, hint?, tag, linkGroup?, pauseable?, secondDose?, screens?, frequency?, weeklyTarget?, intervalDays?, repeatMode?, anchorDate? }
+  logs: {}, // { 'YYYY-MM-DD': { done: [habitId], skipped?: [habitId], sleep: { ... } | null, bedPlan: { ... } | null } }
   killlist: [], // [{ id, name, items: [{ id, label, done, tracker }] }]
-  reviews: [], // [{ id, date, title, subtitle, status, highlights, blockers, adjustment }]
+  reviews: [], // [{ id, date, title, subtitle, context, status, highlights, blockers, adjustment, snapshot }]
+  todos: [], // [{ id, text, note, tag, deadline, priority, createdAt, completedAt }]
 });
 
 export const hasContent = (s) =>
-  s.habits.length > 0 || s.killlist.length > 0 || s.reviews.length > 0 || Object.keys(s.logs).length > 0;
+  s.habits.length > 0 ||
+  s.killlist.length > 0 ||
+  s.reviews.length > 0 ||
+  (s.todos?.length ?? 0) > 0 ||
+  Object.keys(s.logs).length > 0;
 
 const isObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
 const str = (v, d = '') => (typeof v === 'string' ? v : d);
@@ -50,6 +56,9 @@ function normPeriod(p) {
 
 function normHabit(h) {
   if (!isObj(h) || !h.id || typeof h.label !== 'string') return null;
+  const frequency = ['daily', 'weekly', 'interval'].includes(h.frequency) ? h.frequency : 'daily';
+  const weeklyTarget = num(h.weeklyTarget);
+  const intervalDays = num(h.intervalDays);
   return {
     id: String(h.id),
     block: ['morning', 'evening', 'bonus'].includes(h.block) ? h.block : 'bonus',
@@ -60,6 +69,11 @@ function normHabit(h) {
     pauseable: Boolean(h.pauseable ?? h.sport),
     secondDose: !!h.secondDose,
     screens: !!h.screens,
+    frequency,
+    weeklyTarget: weeklyTarget === null ? 3 : Math.min(7, Math.max(1, Math.round(weeklyTarget))),
+    intervalDays: intervalDays === null ? 2 : Math.min(365, Math.max(2, Math.round(intervalDays))),
+    repeatMode: h.repeatMode === 'after_completion' ? 'after_completion' : 'fixed',
+    anchorDate: KEY.test(h.anchorDate) ? h.anchorDate : '',
   };
 }
 
@@ -123,18 +137,36 @@ function normReview(r) {
   };
 }
 
+function normTodo(t) {
+  if (!isObj(t) || !t.id || typeof t.text !== 'string') return null;
+  return {
+    id: String(t.id),
+    text: t.text,
+    note: str(t.note),
+    tag: str(t.tag),
+    deadline: KEY.test(t.deadline) ? t.deadline : '',
+    priority: !!t.priority,
+    createdAt: typeof t.createdAt === 'string' ? t.createdAt : '',
+    completedAt: typeof t.completedAt === 'string' ? t.completedAt : null,
+  };
+}
+
 function normSleep(s) {
   if (!isObj(s)) return null;
   const minutes = num(s.minutes);
   if (minutes === null) return null;
   const latencyMin = num(s.latencyMin);
+  const inBedMinutes = num(s.inBedMinutes);
   return {
     minutes,
+    inBedMinutes: inBedMinutes === null ? null : Math.max(0, inBedMinutes),
     label: str(s.label),
     wakeTime: HM.test(s.wakeTime) ? s.wakeTime.padStart(5, '0') : null,
     latencyMin: latencyMin === null ? null : Math.min(120, Math.max(0, latencyMin)),
     onsetTime: HM.test(s.onsetTime) ? s.onsetTime.padStart(5, '0') : null,
     bedTime: HM.test(s.bedTime) ? s.bedTime.padStart(5, '0') : null,
+    source: s.source === 'apple_health' ? 'apple_health' : 'manual',
+    manualOverride: !!s.manualOverride,
   };
 }
 
@@ -167,7 +199,7 @@ function normLogs(logs) {
 /** Valide et complète un objet brut. Lève une Error lisible si le format est inconnu. */
 export function normalizeState(raw) {
   if (!isObj(raw)) throw new Error('Le fichier ne contient pas de données valides.');
-  if (raw.app !== 'done' && !('habits' in raw || 'killlist' in raw || 'logs' in raw)) {
+  if (raw.app !== 'done' && !('habits' in raw || 'killlist' in raw || 'logs' in raw || 'todos' in raw)) {
     throw new Error('Ce fichier ne ressemble pas à une sauvegarde Done.');
   }
   const habits = arr(raw.habits).map(normHabit).filter(Boolean);
@@ -180,6 +212,7 @@ export function normalizeState(raw) {
   };
   if (typeof s.trackTreatment === 'boolean') settings.trackTreatment = s.trackTreatment;
   else settings.trackTreatment = habits.some((h) => h.tag === 'treatment');
+  if (typeof s.appleHealthSyncEnabled === 'boolean') settings.appleHealthSyncEnabled = s.appleHealthSyncEnabled;
   if (s.dosesPerDay === 1 || s.dosesPerDay === 2) settings.dosesPerDay = s.dosesPerDay;
   if (HM.test(s.wakeTime)) settings.wakeTime = s.wakeTime.padStart(5, '0');
   const presets = arr(s.wakePresets).filter((p) => HM.test(p)).slice(0, 4);
@@ -197,5 +230,6 @@ export function normalizeState(raw) {
     logs: normLogs(raw.logs),
     killlist: arr(raw.killlist).map(normCategory).filter(Boolean),
     reviews: arr(raw.reviews).map(normReview).filter(Boolean),
+    todos: arr(raw.todos).map(normTodo).filter(Boolean),
   };
 }

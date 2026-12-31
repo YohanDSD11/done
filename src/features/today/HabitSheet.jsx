@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Minus, Plus, Trash2 } from 'lucide-react';
 import Sheet, { ConfirmSheet } from '../../components/ui/Sheet.jsx';
 import { Field, Segmented, Switch } from '../../components/ui/kit.jsx';
+import { todayKey } from '../../lib/dates.js';
 import { habitLinkGroup } from '../../lib/stats.js';
 
 const BLOCKS = [
@@ -10,6 +11,17 @@ const BLOCKS = [
   { value: 'bonus', label: 'Bonus' },
 ];
 const BLOCK_NAME = { morning: 'Matin', evening: 'Soir', bonus: 'Bonus' };
+
+const FREQUENCIES = [
+  { value: 'daily', label: 'Quotidienne' },
+  { value: 'weekly', label: 'Hebdo' },
+  { value: 'interval', label: 'Tous les N j' },
+];
+
+const REPEAT_MODES = [
+  { value: 'fixed', label: 'Calendrier fixe' },
+  { value: 'after_completion', label: 'Après validation' },
+];
 
 /** `habit` = habitude existante, ou { block } pour une nouvelle. */
 export default function HabitSheet({ habit, habits = [], trackTreatment, onClose, onSave, onDelete }) {
@@ -28,7 +40,12 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
       pauseable: false,
       secondDose: false,
       screens: false,
+      frequency: 'daily',
+      weeklyTarget: 3,
+      intervalDays: 2,
+      repeatMode: 'fixed',
       ...habit,
+      anchorDate: habit.anchorDate || todayKey(),
     });
     const group = habitLinkGroup(habit);
     const partner = group ? habits.find((x) => x.id !== habit.id && habitLinkGroup(x) === group) : null;
@@ -38,6 +55,7 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
   if (!habit || !form) return null;
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
   const canSave = form.label.trim().length > 0;
+  const freq = form.frequency || 'daily';
 
   const showTreatmentTag = trackTreatment || form.tag === 'treatment';
   const tags = [
@@ -48,14 +66,31 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
 
   // Habitudes éligibles pour être liées (autre bloc du plancher)
   const linkCandidates =
-    form.block === 'bonus'
+    freq === 'weekly' || form.block === 'bonus'
       ? []
-      : habits.filter((x) => x.id !== habit.id && x.block !== 'bonus' && x.block !== form.block);
+      : habits.filter(
+          (x) =>
+            x.id !== habit.id &&
+            (x.frequency || 'daily') !== 'weekly' &&
+            x.block !== 'bonus' &&
+            x.block !== form.block,
+        );
 
   const save = () => {
     if (!canSave) return;
     const { id, sport: _legacySport, ...rest } = form;
-    onSave(id, { ...rest, label: form.label.trim(), hint: form.hint.trim() }, linkCandidates.length ? partnerId : undefined);
+    const payload = {
+      ...rest,
+      frequency: freq,
+      weeklyTarget: Math.min(7, Math.max(1, Number(form.weeklyTarget) || 3)),
+      intervalDays: Math.min(365, Math.max(2, Number(form.intervalDays) || 2)),
+      repeatMode: form.repeatMode === 'after_completion' ? 'after_completion' : 'fixed',
+      anchorDate: form.anchorDate || todayKey(),
+      label: form.label.trim(),
+      hint: form.hint.trim(),
+      ...(freq === 'weekly' ? { block: 'bonus', secondDose: false, screens: false, linkGroup: '' } : {}),
+    };
+    onSave(id, payload, linkCandidates.length ? partnerId : undefined);
     onClose();
   };
 
@@ -80,10 +115,117 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
             placeholder="Ex. facultatif le week-end"
           />
         </Field>
+
         <div>
-          <span className="label">Bloc</span>
-          <Segmented value={form.block} onChange={(block) => set({ block })} options={BLOCKS} />
+          <span className="label">Fréquence</span>
+          <Segmented
+            value={freq}
+            onChange={(frequency) => set({ frequency })}
+            options={FREQUENCIES}
+          />
         </div>
+
+        {freq === 'weekly' && (
+          <div className="rounded-xl bg-canvas border border-line p-3.5 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm text-ink">Objectif par semaine</p>
+              <p className="text-xs text-mute">Évalué du lundi au dimanche, hors score du jour</p>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                className="icon-btn border border-line"
+                onClick={() => set({ weeklyTarget: Math.max(1, (form.weeklyTarget || 3) - 1) })}
+                aria-label="Moins 1 par semaine"
+              >
+                <Minus size={15} />
+              </button>
+              <span className="w-12 text-center tabular-nums text-sm font-medium">
+                {form.weeklyTarget}/7
+              </span>
+              <button
+                type="button"
+                className="icon-btn border border-line"
+                onClick={() => set({ weeklyTarget: Math.min(7, (form.weeklyTarget || 3) + 1) })}
+                aria-label="Plus 1 par semaine"
+              >
+                <Plus size={15} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {freq === 'interval' && (
+          <div className="rounded-xl bg-canvas border border-line p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm text-ink">Intervalle</p>
+                <p className="text-xs text-mute">Masquée les autres jours (sans pénalité)</p>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  className="icon-btn border border-line"
+                  onClick={() => set({ intervalDays: Math.max(2, (form.intervalDays || 2) - 1) })}
+                  aria-label="Diminuer l'intervalle"
+                >
+                  <Minus size={15} />
+                </button>
+                <input
+                  type="number"
+                  min={2}
+                  max={365}
+                  value={form.intervalDays}
+                  onChange={(e) => {
+                    const n = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(n)) set({ intervalDays: Math.min(365, Math.max(2, n)) });
+                  }}
+                  aria-label="Nombre de jours"
+                  className="w-12 h-9 rounded-lg bg-surface border border-line text-center text-sm tabular-nums"
+                />
+                <button
+                  type="button"
+                  className="icon-btn border border-line"
+                  onClick={() => set({ intervalDays: Math.min(365, (form.intervalDays || 2) + 1) })}
+                  aria-label="Augmenter l'intervalle"
+                >
+                  <Plus size={15} />
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <span className="label">Calcul de la répétition</span>
+              <Segmented
+                value={form.repeatMode || 'fixed'}
+                onChange={(repeatMode) => set({ repeatMode })}
+                options={REPEAT_MODES}
+              />
+              <p className="text-[11px] text-mute mt-1.5">
+                {form.repeatMode === 'after_completion'
+                  ? `Repousse la prochaine échéance à J+${form.intervalDays} après chaque case cochée.`
+                  : `Due exactement tous les ${form.intervalDays} jours à partir de la date de référence.`}
+              </p>
+            </div>
+
+            <Field label="Date de référence">
+              <input
+                type="date"
+                className="input tabular-nums"
+                value={form.anchorDate}
+                onChange={(e) => set({ anchorDate: e.target.value || todayKey() })}
+              />
+            </Field>
+          </div>
+        )}
+
+        {freq !== 'weekly' && (
+          <div>
+            <span className="label">Bloc</span>
+            <Segmented value={form.block} onChange={(block) => set({ block })} options={BLOCKS} />
+          </div>
+        )}
+
         <div>
           <span className="label">Catégorie pour l'historique</span>
           <Segmented value={form.tag} onChange={(tag) => set({ tag })} options={tags} />
@@ -105,7 +247,7 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
           </Field>
         )}
         <div className="space-y-2 pt-1">
-          {form.tag === 'treatment' && (
+          {freq !== 'weekly' && form.tag === 'treatment' && (
             <Switch
               checked={form.secondDose}
               onChange={(secondDose) => set({ secondDose })}
@@ -119,7 +261,7 @@ export default function HabitSheet({ habit, habits = [], trackTreatment, onClose
             label="Masquer en période allégée"
             description="Mise en pause automatiquement sur la période choisie dans Réglages"
           />
-          {form.block === 'evening' && (
+          {freq !== 'weekly' && form.block === 'evening' && (
             <Switch
               checked={form.screens}
               onChange={(screens) => set({ screens })}
